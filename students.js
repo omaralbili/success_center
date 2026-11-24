@@ -621,10 +621,6 @@ async function handleDeleteStudent() {
         registeredStudents = registeredStudents.filter(s => s.id !== currentEditingStudent.id);
         localStorage.setItem('center_students_records', JSON.stringify(registeredStudents));
 
-<<<<<<< HEAD
-        // حذف الطالب أيضاً من كاش قاعدة بيانات التحصيل حتى لا يظهر للمدرس في صفحة التحصيل
-        removeStudentFromCollectionCache(sName, tName, cat, grade);
-=======
         // تحديث كاش قاعدة بيانات الطلاب (المستخدم في صفحة التحصيل وباقي الصفحات) فوراً
         try {
             const dbCached = localStorage.getItem('center_students_db_cache');
@@ -644,7 +640,6 @@ async function handleDeleteStudent() {
         } catch (cacheErr) {
             console.warn("Could not sync center_students_db_cache:", cacheErr);
         }
->>>>>>> 1b9428f (sec commit)
 
         showToast(`تم حذف الطالب "${sName}" بنجاح من عند الأستاذ/ ${tName}!`, "success");
 
