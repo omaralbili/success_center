@@ -109,8 +109,25 @@ async function fetchStudentWithRetry(url, options, maxRetries = 3) {
     throw lastError;
 }
 
+/**
+ * تحسين الأداء: دالة Debounce لتسريع البحث المباشر
+ */
+function debounce(fn, wait = 200) {
+    let timeout;
+    return function (...args) {
+        clearTimeout(timeout);
+        timeout = setTimeout(() => fn.apply(this, args), wait);
+    };
+}
+
 let allTeachers = [];
 let registeredStudents = [];
+// فهرس O(1) لتسريع حسابات الفئات والصفوف لكل معلم
+let _teacherStatsCache = null;
+
+function invalidateTeacherStatsCache() {
+    _teacherStatsCache = null;
+}
 let currentEditingStudent = null; // لتخزين بيانات الطالب الجاري تعديله أو حذفه
 
 
@@ -241,7 +258,7 @@ async function loadTeachers() {
 /* ===================================================
    البحث السريع عن الطالب وسحب بياناته
    =================================================== */
-function handleQuickSearch(query) {
+const handleQuickSearch = debounce(function(query) {
     const dropdown = document.getElementById("searchResultsDropdown");
     const clearBtn = document.getElementById("searchClearBtn");
 
@@ -279,7 +296,7 @@ function handleQuickSearch(query) {
     `).join('');
 
     dropdown.style.display = "block";
-}
+}, 180);
 
 function clearQuickSearch() {
     const input = document.getElementById("quickSearchInput");
@@ -678,14 +695,50 @@ function renderCalculations() {
     const container = document.getElementById("teachersBreakdownContainer");
     if (!container) return;
 
-    const teachersSet = new Set([...allTeachers, ...registeredStudents.map(s => s.teacherName)]);
-    const teachersList = Array.from(teachersSet).filter(Boolean);
-
-    let totalStudents = registeredStudents.length;
-    let activeTeachersCount = 0;
+    // استخدام Map لتجميع بيانات كل معلم في مرور زمني واحد O(N) بدلاً من فلترة المتكررة
+    const teachersMap = new Map();
     const allCoveredGrades = new Set();
+    let totalStudents = registeredStudents.length;
 
-    if (teachersList.length === 0) {
+    // تهيئة المعلمين المسجلين
+    for (let i = 0; i < allTeachers.length; i++) {
+        const t = allTeachers[i];
+        if (t) {
+            teachersMap.set(t, {
+                teacher: t,
+                count: 0,
+                categoriesSet: new Set(),
+                gradesSet: new Set()
+            });
+        }
+    }
+
+    // تجميع الطلاب دفعة واحدة O(N)
+    for (let i = 0; i < registeredStudents.length; i++) {
+        const s = registeredStudents[i];
+        const t = s.teacherName;
+        if (!t) continue;
+
+        if (!teachersMap.has(t)) {
+            teachersMap.set(t, {
+                teacher: t,
+                count: 0,
+                categoriesSet: new Set(),
+                gradesSet: new Set()
+            });
+        }
+
+        const entry = teachersMap.get(t);
+        entry.count++;
+        if (s.category) entry.categoriesSet.add(s.category);
+        if (s.grade) {
+            const gradeKey = `${s.category} (${s.grade})`;
+            entry.gradesSet.add(gradeKey);
+            allCoveredGrades.add(gradeKey);
+        }
+    }
+
+    if (teachersMap.size === 0) {
         container.innerHTML = `
             <div style="grid-column: 1 / -1; text-align: center; padding: 25px; color: var(--text-muted);">
                 <i class="fa-solid fa-chalkboard-user" style="font-size: 32px; margin-bottom: 8px; opacity: 0.6;"></i>
@@ -699,27 +752,21 @@ function renderCalculations() {
     }
 
     let cardsHtml = '';
+    let activeTeachersCount = 0;
 
-    teachersList.forEach(teacher => {
-        const teacherStudents = registeredStudents.filter(s => s.teacherName === teacher);
-        const studentCount = teacherStudents.length;
-
+    teachersMap.forEach(entry => {
+        const studentCount = entry.count;
         if (studentCount > 0) activeTeachersCount++;
 
-        const categoriesSet = new Set(teacherStudents.map(s => s.category));
-        const categories = Array.from(categoriesSet);
-
-        const gradesSet = new Set(teacherStudents.map(s => `${s.category} (${s.grade})`));
-        const grades = Array.from(gradesSet);
-
-        grades.forEach(g => allCoveredGrades.add(g));
+        const categories = Array.from(entry.categoriesSet);
+        const grades = Array.from(entry.gradesSet);
 
         cardsHtml += `
             <div class="teacher-calc-card">
                 <div class="teacher-calc-header">
                     <h3>
                         <i class="fa-solid fa-chalkboard-user" style="color: #6366f1;"></i>
-                        <span>أ/ ${teacher}</span>
+                        <span>أ/ ${entry.teacher}</span>
                     </h3>
                     <span class="teacher-student-count-badge">
                         ${studentCount} ${studentCount === 1 ? 'طالب' : 'طلاب'}
@@ -813,11 +860,11 @@ function renderStudentsTable(filterText = '', filterTeacher = '') {
     }).join('');
 }
 
-function filterStudentsTable() {
+const filterStudentsTable = debounce(function() {
     const text = document.getElementById("searchStudentInput").value;
     const teacher = document.getElementById("filterTeacherSelect").value;
     renderStudentsTable(text, teacher);
-}
+}, 200);
 
 function deleteStudentRecordDirect(id) {
     const student = registeredStudents.find(s => s.id === id);

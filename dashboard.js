@@ -1,0 +1,891 @@
+/**
+ * ==============================================================================
+ * dashboard.js — لوحة التحكم والإحصائيات الشاملة وحسابات المعلمين والأرباح
+ * سنتر النجاح
+ * ==============================================================================
+ */
+
+// روابط السكربتات المعتمدة في النظام
+const MAIN_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbxazZen_peC1JAwtTJ-eScQmuCWpsPYvqeubzj0ZL1NdBVOxV4hJjixFYQ_LkU_rSvs/exec";
+const EXPENSES_SCRIPT_URL = "https://script.google.com/macros/s/AKfycby8rseGsfAQYgSe-6L8xIYOjU4sjwVoxteagXsae_P0LGYhAGk_M9CPmy1_GnZmGUtX/exec";
+const STUDENTS_DB_URL = "https://script.google.com/macros/s/AKfycbx35GjixD83S6R69c2mnA9KvgG93I0PX-yrIDdokwLRzaTTkd9fRR3fwuyHRWLUJDK5/exec";
+const PENDING_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbxb0IS8xfC3oSGv4ObldRMnFjgFIYeW4Lh8iFCJtO9UZQskk0VqhdBrUq3ZWg9LiFOzlA/exec";
+
+// مفاتيح التخزين المحلي
+const STORAGE_DEFAULT_PCT = "center_default_share_pct";
+const STORAGE_TEACHER_PCTS = "center_teacher_share_pcts";
+
+// المتغيرات العامة
+let allTransactions = [];
+let allExpenses = [];
+let allStudents = [];
+let allPending = [];
+let allTeachers = [];
+
+let currentCalculatedRows = [];
+let currentTotals = { totalRevenue: 0, totalCenterShare: 0, totalTeachersDues: 0 };
+
+let teachersChartInstance = null;
+let financialChartInstance = null;
+
+let teacherCustomPcts = {}; // { "اسم المعلم": 20 }
+let defaultCenterPct = 20;
+
+/* ===================================================
+   إدارة الثيم (ليلي / نهاري)
+   =================================================== */
+function initTheme() {
+    const savedTheme = localStorage.getItem('theme');
+    const systemPrefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+    const theme = savedTheme || (systemPrefersDark ? 'dark' : 'light');
+    applyTheme(theme);
+}
+
+function applyTheme(theme) {
+    document.documentElement.setAttribute('data-theme', theme);
+    localStorage.setItem('theme', theme);
+    
+    document.querySelectorAll('.theme-toggle-btn').forEach(btn => {
+        const icon = btn.querySelector('i');
+        const text = btn.querySelector('span');
+        if (icon && text) {
+            if (theme === 'dark') {
+                icon.className = 'fa-solid fa-sun';
+                icon.style.color = '#f59e0b';
+                text.textContent = 'الوضع النهاري';
+            } else {
+                icon.className = 'fa-solid fa-moon';
+                icon.style.color = '';
+                text.textContent = 'الوضع الليلي';
+            }
+        }
+    });
+}
+
+function toggleTheme() {
+    const currentTheme = document.documentElement.getAttribute('data-theme') || 'light';
+    const newTheme = currentTheme === 'dark' ? 'light' : 'dark';
+    applyTheme(newTheme);
+    // تحديث ألوان الرسوم البيانية فوراً لتناسب الوضع الجديد
+    if (typeof applyFiltersAndCalculate === 'function' && (allTransactions.length || allTeachers.length)) {
+        applyFiltersAndCalculate();
+    }
+}
+
+/* ===================================================
+   مؤشر التحميل والتنبيهات
+   =================================================== */
+function showLoading(show, text = "جاري تجميع وتحليل البيانات المالية...", title = "جاري استخراج البيانات المالية") {
+    const overlay = document.getElementById("loadingOverlay");
+    const loadingText = document.getElementById("loadingText");
+    const loadingTitle = document.getElementById("loadingTitle");
+    if (overlay) {
+        if (show) {
+            overlay.classList.add("active");
+            overlay.style.display = "flex";
+        } else {
+            overlay.classList.remove("active");
+            setTimeout(() => {
+                if (!overlay.classList.contains("active")) {
+                    overlay.style.display = "none";
+                }
+            }, 300);
+        }
+    }
+    if (loadingText && text) loadingText.textContent = text;
+    if (loadingTitle && title) loadingTitle.textContent = title;
+}
+
+function showToast(message, type = 'info') {
+    const container = document.getElementById('toastContainer');
+    if (!container) { alert(message); return; }
+
+    const toast = document.createElement('div');
+    toast.className = `toast toast-${type}`;
+    let iconClass = 'fa-circle-info';
+    if (type === 'success') iconClass = 'fa-circle-check';
+    if (type === 'danger') iconClass = 'fa-circle-xmark';
+    if (type === 'warning') iconClass = 'fa-triangle-exclamation';
+
+    toast.innerHTML = `<i class="fa-solid ${iconClass}"></i><span>${message}</span>`;
+    container.appendChild(toast);
+
+    setTimeout(() => {
+        toast.classList.add('fade-out');
+        setTimeout(() => toast.remove(), 300);
+    }, 3800);
+}
+
+/* ===================================================
+   استخراج وتطبيع التاريخ بصيغة YYYY-MM
+   =================================================== */
+function extractYearMonth(rawDate) {
+    if (!rawDate) return '';
+    const cleanStr = String(rawDate).replace(/[\u0660-\u0669]/g, d => d.charCodeAt(0) - 1632)
+                                    .replace(/\([^\)]*\)/g, '').trim();
+    // YYYY-MM
+    const mIso = cleanStr.match(/(\d{4})[-\/](\d{1,2})/);
+    if (mIso) return `${mIso[1]}-${String(mIso[2]).padStart(2, '0')}`;
+    
+    // DD/MM/YYYY
+    const mSlash = cleanStr.match(/(\d{1,2})[-\/](\d{1,2})[-\/](\d{4})/);
+    if (mSlash) return `${mSlash[3]}-${String(mSlash[2]).padStart(2, '0')}`;
+
+    const d = new Date(cleanStr);
+    if (!isNaN(d.getTime())) {
+        const y = d.getFullYear();
+        const m = String(d.getMonth() + 1).padStart(2, '0');
+        return `${y}-${m}`;
+    }
+    return '';
+}
+
+function extractYMD(rawDate) {
+    if (!rawDate) return '';
+    const cleanStr = String(rawDate).replace(/[\u0660-\u0669]/g, d => d.charCodeAt(0) - 1632)
+                                    .replace(/\([^\)]*\)/g, '').trim();
+    const d = new Date(cleanStr);
+    if (!isNaN(d.getTime())) {
+        const y = d.getFullYear();
+        const m = String(d.getMonth() + 1).padStart(2, '0');
+        const day = String(d.getDate()).padStart(2, '0');
+        return `${y}-${m}-${day}`;
+    }
+    const mIso = cleanStr.match(/(\d{4})[-\/](\d{1,2})[-\/](\d{1,2})/);
+    if (mIso) return `${mIso[1]}-${String(mIso[2]).padStart(2, '0')}-${String(mIso[3]).padStart(2, '0')}`;
+    return '';
+}
+
+function normalizeArabic(text) {
+    if (!text) return "";
+    return text.toString().trim()
+        .replace(/[\u064B-\u065F\u0640]/g, '')
+        .replace(/\bعبد\s+([\u0621-\u064A])/g, 'عبد$1')
+        .replace(/\b(أبو|ابو|أبي|ابي|أبا|ابا)\s+([\u0621-\u064A])/g, '$1$2')
+        .replace(/\bابن\s+/g, 'بن ')
+        .replace(/[إأآٱ]/g, 'ا')
+        .replace(/ة\b/g, 'ه')
+        .replace(/[ىي]/g, 'ى')
+        .replace(/\s+/g, ' ');
+}
+
+function matchesCategoryFilter(rawCat, selectedCategory) {
+    if (!selectedCategory) return true;
+    const normCat = normalizeArabic(rawCat || "");
+    if (!normCat) return false;
+    if (selectedCategory.startsWith("group:")) {
+        const base = normalizeArabic(selectedCategory.slice(6));
+        return normCat === base || normCat === `${base} لغات` || normCat.startsWith(base);
+    }
+    return normCat === normalizeArabic(selectedCategory);
+}
+
+/* ===================================================
+   تحميل نسب المكان المحفوظة
+   =================================================== */
+function loadSavedPercentages() {
+    const savedDefault = localStorage.getItem(STORAGE_DEFAULT_PCT);
+    if (savedDefault !== null) {
+        defaultCenterPct = parseFloat(savedDefault) || 20;
+    }
+    const defInput = document.getElementById("defaultCenterPct");
+    if (defInput) defInput.value = defaultCenterPct;
+
+    const savedTeachers = localStorage.getItem(STORAGE_TEACHER_PCTS);
+    if (savedTeachers) {
+        try {
+            teacherCustomPcts = JSON.parse(savedTeachers) || {};
+        } catch (_) {
+            teacherCustomPcts = {};
+        }
+    }
+}
+
+function onDefaultPctChange(val) {
+    let p = parseFloat(val);
+    if (isNaN(p) || p < 0) p = 0;
+    if (p > 100) p = 100;
+    defaultCenterPct = p;
+    localStorage.setItem(STORAGE_DEFAULT_PCT, defaultCenterPct.toString());
+    showToast(`تم تحديث نسبة المكان الافتراضية إلى ${defaultCenterPct}%`, 'info');
+    applyFiltersAndCalculate();
+}
+
+function onTeacherPctChange(teacherName, val) {
+    let p = parseFloat(val);
+    if (isNaN(p) || p < 0) p = 0;
+    if (p > 100) p = 100;
+
+    teacherCustomPcts[teacherName] = p;
+    localStorage.setItem(STORAGE_TEACHER_PCTS, JSON.stringify(teacherCustomPcts));
+    applyFiltersAndCalculate();
+}
+
+/* ===================================================
+   تغيير فلتر الفترة الزمنية
+   =================================================== */
+function onPeriodChange() {
+    const periodSelect = document.getElementById("periodFilter");
+    const customDiv = document.getElementById("customMonthSelector");
+    if (periodSelect && customDiv) {
+        if (periodSelect.value === "custom_month") {
+            customDiv.style.display = "inline-flex";
+            const customInput = document.getElementById("customMonthInput");
+            if (customInput && !customInput.value) {
+                const now = new Date();
+                const m = String(now.getMonth() + 1).padStart(2, '0');
+                customInput.value = `${now.getFullYear()}-${m}`;
+            }
+        } else {
+            customDiv.style.display = "none";
+        }
+    }
+    applyFiltersAndCalculate();
+}
+
+/* ===================================================
+   جلب البيانات من كافة الإسكربتات بالتوازي
+   =================================================== */
+async function refreshDashboardData(forceRefresh = false) {
+    showLoading(true, "جاري جلب كافة المعاملات والمصروفات والطلاب من السيرفر...");
+
+    try {
+        const fetchTxsPromise = fetch(`${MAIN_SCRIPT_URL}?action=getTransactions&t=${Date.now()}`)
+            .then(r => r.json())
+            .then(d => (d && Array.isArray(d.transactions)) ? d.transactions : (Array.isArray(d) ? d : []))
+            .catch(err => { console.warn("Txs fetch failed:", err); return []; });
+
+        const fetchExpensesPromise = fetch(`${EXPENSES_SCRIPT_URL}?action=getExpenses&t=${Date.now()}`)
+            .then(r => r.json())
+            .then(d => (d && Array.isArray(d.records)) ? d.records : (Array.isArray(d) ? d : []))
+            .catch(err => { console.warn("Expenses fetch failed:", err); return []; });
+
+        const fetchStudentsPromise = fetch(STUDENTS_DB_URL.includes('?') ? `${STUDENTS_DB_URL}&t=${Date.now()}` : `${STUDENTS_DB_URL}?t=${Date.now()}`)
+            .then(r => r.json())
+            .then(d => Array.isArray(d) ? d : [])
+            .catch(err => { console.warn("Students fetch failed:", err); return []; });
+
+        const fetchPendingPromise = fetch(`${PENDING_SCRIPT_URL}?action=getPendingTransactions&t=${Date.now()}`)
+            .then(r => r.json())
+            .then(d => (d && Array.isArray(d.pendingList)) ? d.pendingList : [])
+            .catch(err => { console.warn("Pending fetch failed:", err); return []; });
+
+        const fetchTeachersPromise = fetch(`${MAIN_SCRIPT_URL}?t=${Date.now()}`)
+            .then(r => r.json())
+            .then(d => Array.isArray(d) ? d : [])
+            .catch(err => { console.warn("Teachers fetch failed:", err); return []; });
+
+        const [txs, exp, stds, pend, tchs] = await Promise.all([
+            fetchTxsPromise,
+            fetchExpensesPromise,
+            fetchStudentsPromise,
+            fetchPendingPromise,
+            fetchTeachersPromise
+        ]);
+
+        allTransactions = txs;
+        allExpenses = exp;
+        allStudents = stds;
+        allPending = pend;
+        allTeachers = tchs;
+
+        // تحديث كاش المعاملات للتقارير السريعة
+        if (allTransactions.length > 0) {
+            localStorage.setItem("center_txs_cache", JSON.stringify(allTransactions));
+        }
+
+        populateTeachersFilter();
+        applyFiltersAndCalculate();
+
+        showToast("تم تحديث كافة البيانات المالية بنجاح!", "success");
+    } catch (e) {
+        console.error("Dashboard refresh error:", e);
+        showToast("حدث خطأ أثناء جلب بعض البيانات، جاري استخدام البيانات المحلية.", "warning");
+        applyFiltersAndCalculate();
+    } finally {
+        showLoading(false);
+    }
+}
+
+/* ===================================================
+   تعبئة قائمة اختيار المدرسين
+   =================================================== */
+function populateTeachersFilter() {
+    const sel = document.getElementById("teacherFilter");
+    if (!sel) return;
+
+    const currentVal = sel.value;
+    const tSet = new Set(allTeachers);
+    allTransactions.forEach(t => {
+        if (t.teacherName) tSet.add(t.teacherName.trim());
+    });
+
+    const sorted = Array.from(tSet).filter(Boolean).sort();
+    let opts = '<option value="">-- كل المدرسين --</option>';
+    sorted.forEach(t => {
+        opts += `<option value="${t}">${t}</option>`;
+    });
+    sel.innerHTML = opts;
+    if (currentVal && sorted.includes(currentVal)) {
+        sel.value = currentVal;
+    }
+}
+
+/* ===================================================
+   تطبيق الفلاتر وحساب الأرقام والنسب وجدول المعلمين
+   =================================================== */
+function applyFiltersAndCalculate() {
+    const period = document.getElementById("periodFilter").value;
+    const selectedTeacher = (document.getElementById("teacherFilter").value || "").trim();
+    const selectedCategory = (document.getElementById("categoryFilter")?.value || "").trim();
+    const customMonthVal = document.getElementById("customMonthInput") ? document.getElementById("customMonthInput").value : "";
+
+    const now = new Date();
+    const currentYM = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+    const todayYMD = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+
+    // حساب الشهر الماضي
+    const lastMonthDate = new Date(now.getFullYear(), now.getMonth() - 1, 1);
+    const lastYM = `${lastMonthDate.getFullYear()}-${String(lastMonthDate.getMonth() + 1).padStart(2, '0')}`;
+
+    // 1. تصفية المعاملات (الإيرادات)
+    const filteredTxs = allTransactions.filter(tx => {
+        const rawDate = tx.date || tx['التاريخ'] || '';
+        const txYM = extractYearMonth(rawDate);
+        const txYMD = extractYMD(rawDate);
+        const tName = (tx.teacherName || tx['المعلم'] || '').trim();
+        const txCategory = (tx.category || tx['الفئة'] || tx['المرحلة'] || '').trim();
+
+        // فلتر المدرس
+        if (selectedTeacher && tName !== selectedTeacher) {
+            return false;
+        }
+
+        // فلتر الفئة الدراسية
+        if (selectedCategory && !matchesCategoryFilter(txCategory, selectedCategory)) {
+            return false;
+        }
+
+        // فلتر الفترة
+        if (period === "current_month") {
+            return txYM === currentYM;
+        } else if (period === "today") {
+            return txYMD === todayYMD;
+        } else if (period === "last_month") {
+            return txYM === lastYM;
+        } else if (period === "custom_month") {
+            return customMonthVal ? txYM === customMonthVal : true;
+        }
+        return true; // "all"
+    });
+
+    // 2. تصفية المصروفات
+    const filteredExpenses = allExpenses.filter(exp => {
+        const rawDate = exp.date || exp['date'] || '';
+        const expYM = extractYearMonth(rawDate);
+        const expYMD = extractYMD(rawDate);
+
+        if (period === "current_month") {
+            return expYM === currentYM;
+        } else if (period === "today") {
+            return expYMD === todayYMD;
+        } else if (period === "last_month") {
+            return expYM === lastYM;
+        } else if (period === "custom_month") {
+            return customMonthVal ? expYM === customMonthVal : true;
+        }
+        return true;
+    });
+
+    // 3. تجميع الإيرادات لكل معلم
+    const teachersSummaryMap = new Map();
+
+    filteredTxs.forEach(tx => {
+        const tName = (tx.teacherName || tx['المعلم'] || 'غير محدد').trim();
+        const amt = parseFloat(tx.amount || tx['المبلغ'] || 0) || 0;
+        const sName = (tx.studentName || tx['اسم الطالب'] || '').trim();
+
+        if (!teachersSummaryMap.has(tName)) {
+            teachersSummaryMap.set(tName, {
+                teacherName: tName,
+                totalRevenue: 0,
+                studentsCount: 0,
+                studentsSet: new Set()
+            });
+        }
+
+        const tEntry = teachersSummaryMap.get(tName);
+        tEntry.totalRevenue += amt;
+        if (sName) tEntry.studentsSet.add(normalizeArabic(sName));
+    });
+
+    // إضافة المعلمين النشطين حتى لو تحصيلهم 0 في الفترة
+    // عند اختيار فئة دراسية محددة: نضيف فقط المعلمين المسجل لهم طلاب ضمن تلك الفئة
+    if (!selectedTeacher) {
+        if (!selectedCategory && allTeachers.length > 0) {
+            allTeachers.forEach(t => {
+                const cleanT = t.trim();
+                if (cleanT && !teachersSummaryMap.has(cleanT)) {
+                    teachersSummaryMap.set(cleanT, {
+                        teacherName: cleanT,
+                        totalRevenue: 0,
+                        studentsCount: 0,
+                        studentsSet: new Set()
+                    });
+                }
+            });
+        } else if (selectedCategory && allStudents.length > 0) {
+            allStudents.forEach(s => {
+                const sCat = (s.category || s['الفئة'] || '').trim();
+                const tName = (s.teacherName || s.teacher || s['المعلم'] || '').trim();
+                if (tName && matchesCategoryFilter(sCat, selectedCategory) && !teachersSummaryMap.has(tName)) {
+                    teachersSummaryMap.set(tName, {
+                        teacherName: tName,
+                        totalRevenue: 0,
+                        studentsCount: 0,
+                        studentsSet: new Set()
+                    });
+                }
+            });
+        }
+    }
+
+    // 4. الحسابات المالية الإجمالية
+    let totalRevenue = 0;
+    let totalCenterShare = 0;
+    let totalTeachersDues = 0;
+
+    const teacherRows = [];
+
+    teachersSummaryMap.forEach(tData => {
+        const rev = tData.totalRevenue;
+        totalRevenue += rev;
+
+        // نسبة المعلم
+        const pct = (teacherCustomPcts[tData.teacherName] !== undefined)
+            ? teacherCustomPcts[tData.teacherName]
+            : defaultCenterPct;
+
+        const centerShare = (rev * pct) / 100;
+        const teacherDues = rev - centerShare;
+
+        totalCenterShare += centerShare;
+        totalTeachersDues += teacherDues;
+
+        teacherRows.push({
+            teacherName: tData.teacherName,
+            studentsCount: tData.studentsSet.size,
+            revenue: rev,
+            pct: pct,
+            centerShare: centerShare,
+            teacherDues: teacherDues
+        });
+    });
+
+    // حساب المصروفات
+    let totalExpensesAmount = 0;
+    filteredExpenses.forEach(exp => {
+        totalExpensesAmount += (parseFloat(exp.amount) || 0);
+    });
+
+    // صافي الربح الفعلي للإدارة (نصيب السنتر - المصروفات)
+    const netProfit = totalCenterShare - totalExpensesAmount;
+
+    // 5. تحديث كروت الإحصائيات في الشاشة
+    updateStatCards({
+        totalRevenue,
+        txsCount: filteredTxs.length,
+        totalTeachersDues,
+        totalCenterShare,
+        totalExpensesAmount,
+        expensesCount: filteredExpenses.length,
+        netProfit,
+        teachersCount: teacherRows.length,
+        isCategoryFiltered: Boolean(selectedCategory)
+    });
+
+    // 6. رسم جدول المعلمين
+    currentCalculatedRows = teacherRows;
+    currentTotals = {
+        totalRevenue,
+        totalCenterShare,
+        totalTeachersDues
+    };
+
+    filterTeachersTable();
+
+    // 7. رسم الرسوم البيانية التفاعلية (Chart.js)
+    renderCharts(teacherRows, {
+        totalTeachersDues,
+        totalCenterShare,
+        totalExpensesAmount
+    });
+
+    // 8. تحديث الأرقام التشغيلية
+    updateOperationalStats(selectedCategory);
+}
+
+/* ===================================================
+   البحث والتصفية في جدول المعلمين
+   =================================================== */
+function filterTeachersTable() {
+    const input = document.getElementById("teacherSearchInput");
+    const query = input ? normalizeArabic(input.value.trim()) : "";
+
+    let filtered = currentCalculatedRows;
+    if (query) {
+        filtered = currentCalculatedRows.filter(r => normalizeArabic(r.teacherName).includes(query));
+    }
+
+    renderTeachersTable(filtered, currentTotals);
+}
+
+/* ===================================================
+   تصدير كشف حسابات المعلمين إلى ملف CSV / Excel
+   =================================================== */
+function exportTeachersToCSV() {
+    if (!currentCalculatedRows || currentCalculatedRows.length === 0) {
+        showToast("لا توجد بيانات متاحة للتصدير حالياً.", "warning");
+        return;
+    }
+
+    const catSelect = document.getElementById("categoryFilter");
+    const selectedCatLabel = (catSelect && catSelect.value && catSelect.selectedIndex >= 0)
+        ? catSelect.options[catSelect.selectedIndex].text.trim()
+        : "كل الفئات";
+
+    const headers = ["م", "اسم المعلم", "الفئة", "عدد الطلاب", "إجمالي التحصيل (ج.م)", "نسبة المكان (%)", "نصيب السنتر (ج.م)", "صافي مستحق المعلم (ج.م)"];
+    const rowsData = currentCalculatedRows.map((r, i) => [
+        i + 1,
+        `"${r.teacherName.replace(/"/g, '""')}"`,
+        `"${selectedCatLabel.replace(/"/g, '""')}"`,
+        r.studentsCount,
+        r.revenue.toFixed(2),
+        r.pct + "%",
+        r.centerShare.toFixed(2),
+        r.teacherDues.toFixed(2)
+    ]);
+
+    rowsData.push([
+        "",
+        "الإجمالي الكلي",
+        "",
+        "",
+        currentTotals.totalRevenue.toFixed(2),
+        "-",
+        currentTotals.totalCenterShare.toFixed(2),
+        currentTotals.totalTeachersDues.toFixed(2)
+    ]);
+
+    const csvContent = "\uFEFF" + [headers.join(",")].concat(rowsData.map(e => e.join(","))).join("\r\n");
+    const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    const period = document.getElementById("periodFilter").value;
+    const categoryVal = (document.getElementById("categoryFilter")?.value || "").replace(/^group:/, '');
+    const catSuffix = categoryVal ? `_${categoryVal}` : '';
+    link.setAttribute("href", url);
+    link.setAttribute("download", `تقرير_أرباح_ومستحقات_المعلمين_${period}${catSuffix}_${new Date().toISOString().slice(0, 10)}.csv`);
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+
+    showToast("تم تصدير كشف الحساب بنجاح!", "success");
+}
+
+/* ===================================================
+   رسم الرسوم البيانية التفاعلية (Charts)
+   =================================================== */
+function renderCharts(teachersRows, finTotals) {
+    if (typeof Chart === 'undefined') return;
+
+    const isDark = document.documentElement.getAttribute('data-theme') === 'dark';
+    const textColor = isDark ? '#cbd5e1' : '#334155';
+    const gridColor = isDark ? 'rgba(255, 255, 255, 0.08)' : 'rgba(15, 23, 42, 0.07)';
+    const borderDoughnut = isDark ? '#1e293b' : '#ffffff';
+
+    // 1. رسم بياني لأعلى المعلمين تحصيلاً
+    const topTeachers = [...teachersRows].filter(t => t.revenue > 0).sort((a, b) => b.revenue - a.revenue).slice(0, 8);
+    const ctx1 = document.getElementById('teachersRevenueChart');
+    if (ctx1) {
+        if (teachersChartInstance) teachersChartInstance.destroy();
+
+        const labels1 = topTeachers.map(t => t.teacherName);
+        const data1 = topTeachers.map(t => t.revenue);
+        const centerShare1 = topTeachers.map(t => t.centerShare);
+
+        teachersChartInstance = new Chart(ctx1, {
+            type: 'bar',
+            data: {
+                labels: labels1.length ? labels1 : ['لا توجد بيانات'],
+                datasets: [
+                    {
+                        label: 'إجمالي التحصيل',
+                        data: data1.length ? data1 : [0],
+                        backgroundColor: 'rgba(99, 102, 241, 0.85)',
+                        borderRadius: 8
+                    },
+                    {
+                        label: 'نصيب السنتر',
+                        data: centerShare1.length ? centerShare1 : [0],
+                        backgroundColor: 'rgba(2, 132, 199, 0.85)',
+                        borderRadius: 8
+                    }
+                ]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: {
+                    legend: { position: 'top', labels: { color: textColor, font: { family: 'Cairo', weight: '700' } } },
+                    tooltip: {
+                        callbacks: {
+                            label: function(c) {
+                                return ` ${c.dataset.label}: ${c.raw.toLocaleString('en-US')} ج.م`;
+                            }
+                        }
+                    }
+                },
+                scales: {
+                    y: {
+                        beginAtZero: true,
+                        grid: { color: gridColor },
+                        ticks: { color: textColor, font: { family: 'Cairo' } }
+                    },
+                    x: {
+                        grid: { display: false },
+                        ticks: { color: textColor, font: { family: 'Cairo', weight: '600' } }
+                    }
+                }
+            }
+        });
+    }
+
+    // 2. رسم بياني دائري لتوزيع المبالغ المالية
+    const ctx2 = document.getElementById('financialDistributionChart');
+    if (ctx2) {
+        if (financialChartInstance) financialChartInstance.destroy();
+
+        const dataPie = [
+            finTotals.totalTeachersDues || 0,
+            finTotals.totalCenterShare || 0,
+            finTotals.totalExpensesAmount || 0
+        ];
+
+        financialChartInstance = new Chart(ctx2, {
+            type: 'doughnut',
+            data: {
+                labels: ['مستحقات المعلمين', 'نصيب السنتر', 'المصروفات والمخرجات'],
+                datasets: [{
+                    data: dataPie,
+                    backgroundColor: [
+                        '#10b981', // أخضر للمستحقات
+                        '#6366f1', // بنفسجي لنصيب السنتر
+                        '#ef4444'  // أحمر للمصروفات
+                    ],
+                    borderColor: borderDoughnut,
+                    borderWidth: 3,
+                    hoverOffset: 6
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: {
+                    legend: { position: 'bottom', labels: { color: textColor, font: { family: 'Cairo', weight: '700' } } },
+                    tooltip: {
+                        callbacks: {
+                            label: function(c) {
+                                const val = c.raw || 0;
+                                return ` ${c.label}: ${val.toLocaleString('en-US')} ج.م`;
+                            }
+                        }
+                    }
+                },
+                cutout: '62%'
+            }
+        });
+    }
+}
+
+/* ===================================================
+   تحديث أرقام الكروت في الواجهة
+   =================================================== */
+function updateStatCards(data) {
+    const elRev = document.getElementById("statTotalRevenue");
+    const elTxsCount = document.getElementById("statTxsCountSub");
+    const elTeachersDues = document.getElementById("statTotalTeachersDues");
+    const elCenterShare = document.getElementById("statTotalCenterShare");
+    const elExpenses = document.getElementById("statTotalExpenses");
+    const elExpensesCount = document.getElementById("statExpensesCountSub");
+    const elNetProfit = document.getElementById("statNetProfit");
+    const elTeachersBadge = document.getElementById("teachersCountBadge");
+
+    if (elRev) elRev.textContent = data.totalRevenue.toLocaleString('en-US', { minimumFractionDigits: 0, maximumFractionDigits: 2 });
+    if (elTxsCount) elTxsCount.textContent = `عدد المعاملات: ${data.txsCount} عملية تحصيل`;
+
+    if (elTeachersDues) elTeachersDues.textContent = data.totalTeachersDues.toLocaleString('en-US', { minimumFractionDigits: 0, maximumFractionDigits: 2 });
+    if (elCenterShare) elCenterShare.textContent = data.totalCenterShare.toLocaleString('en-US', { minimumFractionDigits: 0, maximumFractionDigits: 2 });
+    if (elExpenses) elExpenses.textContent = data.totalExpensesAmount.toLocaleString('en-US', { minimumFractionDigits: 0, maximumFractionDigits: 2 });
+    if (elExpensesCount) {
+        elExpensesCount.textContent = data.isCategoryFiltered
+            ? `عدد قيود المصروفات: ${data.expensesCount} (عامة على السنتر)`
+            : `عدد قيود المصروفات: ${data.expensesCount}`;
+    }
+
+    if (elNetProfit) {
+        elNetProfit.textContent = data.netProfit.toLocaleString('en-US', { minimumFractionDigits: 0, maximumFractionDigits: 2 });
+        if (data.netProfit < 0) {
+            elNetProfit.style.color = "#ef4444";
+        } else {
+            elNetProfit.style.color = "#d97706";
+        }
+    }
+
+    if (elTeachersBadge) {
+        elTeachersBadge.textContent = `${data.teachersCount} معلمين مسجلين`;
+    }
+}
+
+/* ===================================================
+   رسم جدول المعلمين والنسب
+   =================================================== */
+function renderTeachersTable(rows, totals) {
+    const tbody = document.getElementById("teachersCalcTableBody");
+    const tfoot = document.getElementById("teachersCalcTableFoot");
+    if (!tbody) return;
+
+    if (rows.length === 0) {
+        tbody.innerHTML = `
+            <tr>
+                <td colspan="8" style="padding: 30px; color: var(--text-muted);">
+                    <i class="fa-solid fa-folder-open" style="font-size: 28px; opacity: 0.5; margin-bottom: 8px; display: block;"></i>
+                    لا توجد بيانات أو معاملات مسجلة في الفترة الزمنية المختارة.
+                </td>
+            </tr>
+        `;
+        if (tfoot) tfoot.innerHTML = "";
+        return;
+    }
+
+    // ترتيب المعلمين حسب الأعلى تحصيلاً
+    rows.sort((a, b) => b.revenue - a.revenue);
+
+    let html = "";
+    rows.forEach((r, idx) => {
+        const isCustomPct = (teacherCustomPcts[r.teacherName] !== undefined);
+        const statusBadge = r.revenue > 0
+            ? `<span style="background: rgba(16, 185, 129, 0.12); color: #059669; padding: 4px 8px; border-radius: 6px; font-size: 11.5px; font-weight: 700;">نشط بالتحصيل</span>`
+            : `<span style="background: rgba(148, 163, 184, 0.15); color: var(--text-muted); padding: 4px 8px; border-radius: 6px; font-size: 11.5px;">بدون تحصيل</span>`;
+
+        html += `
+            <tr>
+                <td style="color: var(--text-muted); font-size: 13px;">${idx + 1}</td>
+                <td style="text-align: right; font-weight: 800;">
+                    <div style="display: flex; align-items: center; gap: 8px;">
+                        <span style="width: 32px; height: 32px; border-radius: 10px; background: rgba(99, 102, 241, 0.12); color: #6366f1; display: inline-flex; align-items: center; justify-content: center; font-size: 14px;">
+                            <i class="fa-solid fa-chalkboard-user"></i>
+                        </span>
+                        <span style="font-size: 14.5px;">${r.teacherName}</span>
+                    </div>
+                </td>
+                <td>
+                    <span style="background: rgba(99, 102, 241, 0.08); color: var(--text-main); padding: 5px 12px; border-radius: 10px; font-weight: 800; font-size: 13px; display: inline-block;">
+                        ${r.studentsCount} طالب
+                    </span>
+                </td>
+                <td style="font-weight: 900; font-size: 14.5px; color: var(--text-main);">
+                    ${r.revenue.toLocaleString('en-US')} <small style="font-size: 11px; color: var(--text-muted);">ج.م</small>
+                </td>
+                <td>
+                    <div style="display: inline-flex; align-items: center; gap: 6px; background: var(--bg-main); padding: 3px 8px; border-radius: 12px; border: 1.5px solid var(--border-color);">
+                        <input type="number" 
+                               class="teacher-pct-badge-input" 
+                               min="0" max="100" step="0.5" 
+                               value="${r.pct}" 
+                               title="تغيير نسبة خصم المكان لهذا المدرس"
+                               onchange="onTeacherPctChange('${escapeHtml(r.teacherName)}', this.value)">
+                        <span style="font-weight: 900; color: #6366f1; font-size: 14px;">%</span>
+                    </div>
+                </td>
+                <td style="color: #0284c7; font-weight: 900; font-size: 14.5px;">
+                    ${r.centerShare.toLocaleString('en-US', { minimumFractionDigits: 0, maximumFractionDigits: 1 })} <small style="font-size: 11px; color: var(--text-muted);">ج.م</small>
+                </td>
+                <td style="color: #059669; font-weight: 900; font-size: 14.5px;">
+                    ${r.teacherDues.toLocaleString('en-US', { minimumFractionDigits: 0, maximumFractionDigits: 1 })} <small style="font-size: 11px; color: var(--text-muted);">ج.م</small>
+                </td>
+                <td>${statusBadge}</td>
+            </tr>
+        `;
+    });
+
+    tbody.innerHTML = html;
+
+    // صف الإجماليات
+    if (tfoot) {
+        tfoot.innerHTML = `
+            <tr style="background: rgba(99, 102, 241, 0.08); font-size: 14px;">
+                <td colspan="3" style="text-align: right; padding: 14px; font-weight: 900; color: var(--text-main);">
+                    <i class="fa-solid fa-calculator" style="margin-left: 6px; color: #6366f1;"></i>
+                    إجمالي كافة المعلمين (${rows.length}):
+                </td>
+                <td style="color: #6366f1; font-weight: 900; font-size: 15px;">
+                    ${totals.totalRevenue.toLocaleString('en-US')} ج.م
+                </td>
+                <td>-</td>
+                <td style="color: #4f46e5; font-weight: 900; font-size: 15px;">
+                    ${totals.totalCenterShare.toLocaleString('en-US', { minimumFractionDigits: 0, maximumFractionDigits: 1 })} ج.م
+                </td>
+                <td style="color: #059669; font-weight: 900; font-size: 15px;">
+                    ${totals.totalTeachersDues.toLocaleString('en-US', { minimumFractionDigits: 0, maximumFractionDigits: 1 })} ج.م
+                </td>
+                <td>-</td>
+            </tr>
+        `;
+    }
+}
+
+/* ===================================================
+   تحديث الأرقام التشغيلية العامة
+   =================================================== */
+function updateOperationalStats(selectedCategory = "") {
+    const elStd = document.getElementById("opTotalStudents");
+    const elPend = document.getElementById("opPendingCount");
+    const elExp = document.getElementById("opExpensesCount");
+
+    if (elStd) {
+        let studentsList = allStudents;
+        if (selectedCategory) {
+            studentsList = allStudents.filter(s => matchesCategoryFilter(s.category || s['الفئة'] || '', selectedCategory));
+        }
+        elStd.textContent = studentsList.length ? studentsList.length.toLocaleString('en-US') : "0";
+    }
+    if (elPend) elPend.textContent = allPending.length ? allPending.length.toLocaleString('en-US') : "0";
+    if (elExp) elExp.textContent = allExpenses.length ? allExpenses.length.toLocaleString('en-US') : "0";
+}
+
+function escapeHtml(str) {
+    if (!str) return '';
+    return String(str).replace(/'/g, "\\'");
+}
+
+/* ===================================================
+   بدء تشغيل الصفحة عند التحميل
+   =================================================== */
+document.addEventListener("DOMContentLoaded", () => {
+    initTheme();
+    loadSavedPercentages();
+
+    // القراءة من الكاش المحلي أولاً للظهور الفوري
+    const cachedTxs = localStorage.getItem("center_txs_cache");
+    if (cachedTxs) {
+        try {
+            allTransactions = JSON.parse(cachedTxs);
+            applyFiltersAndCalculate();
+        } catch (_) {}
+    }
+
+    // ثم جلب أحدث البيانات الحية من السيرفر
+    refreshDashboardData();
+});

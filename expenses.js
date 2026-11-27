@@ -68,9 +68,17 @@ document.addEventListener("DOMContentLoaded", () => {
     fetchExpensesFromSheet();
 });
 
+// إرجاع التاريخ المحلي بصيغة YYYY-MM-DD بعيداً عن فرق التوقيت UTC
+function getLocalDateStr(d = new Date()) {
+    const year = d.getFullYear();
+    const month = String(d.getMonth() + 1).padStart(2, "0");
+    const day = String(d.getDate()).padStart(2, "0");
+    return `${year}-${month}-${day}`;
+}
+
 // تعيين تاريخ اليوم كافتراضي في حقل الإدخال
 function setDefaultDate() {
-    const today = new Date().toISOString().split("T")[0];
+    const today = getLocalDateStr();
     const dateInput = document.getElementById("expenseDate");
     if (dateInput) dateInput.value = today;
 }
@@ -120,22 +128,23 @@ function showToast(message, type = "success") {
         return;
     }
     const toast = document.createElement("div");
-    toast.className = `toast-item toast-${type}`;
+    const cssType = (type === "error") ? "danger" : type;
+    toast.className = `toast toast-${cssType}`;
     
     let icon = "fa-circle-check";
-    if (type === "error") icon = "fa-circle-xmark";
+    if (type === "error" || type === "danger") icon = "fa-circle-xmark";
     else if (type === "warning") icon = "fa-triangle-exclamation";
     else if (type === "info") icon = "fa-circle-info";
 
     toast.innerHTML = `
         <i class="fa-solid ${icon}"></i>
-        <div class="toast-message">${escapeHtml(message)}</div>
+        <span>${escapeHtml(message)}</span>
     `;
 
     container.appendChild(toast);
     setTimeout(() => {
-        toast.classList.add("toast-hiding");
-        setTimeout(() => toast.remove(), 400);
+        toast.classList.add("fade-out");
+        setTimeout(() => toast.remove(), 350);
     }, 3500);
 }
 
@@ -147,7 +156,7 @@ function loadCachedExpenses() {
         const cached = localStorage.getItem(STORAGE_KEY);
         if (cached) {
             allExpenses = JSON.parse(cached);
-            applyFilters();
+            applyFiltersNow();
         }
     } catch (e) {
         console.warn("فشل قراءة كاش المصروفات", e);
@@ -188,7 +197,7 @@ async function fetchExpensesFromSheet(showFeedback = false) {
 
         allExpenses = Array.isArray(data.records) ? data.records : [];
         saveExpensesCache(allExpenses);
-        applyFilters();
+        applyFiltersNow();
 
         if (showFeedback) {
             showToast("تم تحديث البيانات بنجاح من قاعدة البيانات ✅", "success");
@@ -294,7 +303,7 @@ async function handleFormSubmit(event) {
         }
 
         saveExpensesCache(allExpenses);
-        applyFilters();
+        applyFiltersNow();
 
     } catch (err) {
         console.error("فشل حفظ المصروف:", err);
@@ -384,7 +393,7 @@ async function deleteExpense(rowId, title) {
 
         allExpenses = allExpenses.filter(item => item.rowId !== rowId);
         saveExpensesCache(allExpenses);
-        applyFilters();
+        applyFiltersNow();
 
         if (document.getElementById("editingRowId").value === rowId) {
             cancelEditMode();
@@ -398,10 +407,18 @@ async function deleteExpense(rowId, title) {
     }
 }
 
+function debounce(fn, wait = 200) {
+    let timeout;
+    return function (...args) {
+        clearTimeout(timeout);
+        timeout = setTimeout(() => fn.apply(this, args), wait);
+    };
+}
+
 // ───────────────────────────────────────────────────
 // تصفية وعرض البيانات في الجدول
 // ───────────────────────────────────────────────────
-function applyFilters() {
+function applyFiltersNow() {
     const searchText = (document.getElementById("filterSearch")?.value || "").trim().toLowerCase();
     const category = (document.getElementById("filterCategory")?.value || "").trim();
     const fromDate = document.getElementById("filterFromDate")?.value || "";
@@ -436,12 +453,14 @@ function applyFilters() {
     updateStatistics();
 }
 
+const applyFilters = debounce(applyFiltersNow, 180);
+
 function resetFilters() {
     document.getElementById("filterSearch").value = "";
     document.getElementById("filterCategory").value = "";
     document.getElementById("filterFromDate").value = "";
     document.getElementById("filterToDate").value = "";
-    applyFilters();
+    applyFiltersNow();
 }
 
 function renderTable() {
@@ -502,7 +521,7 @@ function renderEmptyState(message) {
 // تحديث الإحصائيات العلوية
 // ───────────────────────────────────────────────────
 function updateStatistics() {
-    const todayStr = new Date().toISOString().split("T")[0];
+    const todayStr = getLocalDateStr();
     const currentMonthStr = todayStr.substring(0, 7); // yyyy-mm
 
     let totalAmount = 0;

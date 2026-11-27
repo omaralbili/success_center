@@ -95,8 +95,7 @@ document.addEventListener('DOMContentLoaded', () => {
     initTheme();
     setDefaultDateTime();
     setDefaultFilterMonth();
-    loadTeachers();
-    loadStudentsDatabase();
+    Promise.all([loadTeachers(), loadStudentsDatabase()]);
     initAttStudentAutocomplete();
     loadAllRecords();
     setupAttendanceLiveSync();
@@ -255,6 +254,17 @@ async function loadStudentsDatabase() {
     }
 }
 
+/**
+ * دالة Debounce العامة لتسريع الاستجابة ومنع تكرار العمليات
+ */
+function debounce(fn, wait = 180) {
+    let timeout;
+    return function (...args) {
+        clearTimeout(timeout);
+        timeout = setTimeout(() => fn.apply(this, args), wait);
+    };
+}
+
 /* ───────────────────────────────────────────────────
    الإكمال التلقائي لاسم الطالب في شاشة الغياب
    ─────────────────────────────────────────────────── */
@@ -263,8 +273,8 @@ function initAttStudentAutocomplete() {
     const dropdown = document.getElementById("attStudentDropdown");
     if (!input || !dropdown) return;
 
-    input.addEventListener("input", function() {
-        const query = this.value.trim();
+    const handleSearch = () => {
+        const query = input.value.trim();
         const normQ = normalizeArabicName(query);
         if (!normQ) {
             dropdown.style.display = "none";
@@ -331,7 +341,9 @@ function initAttStudentAutocomplete() {
                 }
             });
         });
-    });
+    };
+
+    input.addEventListener("input", debounce(handleSearch, 150));
 
     document.addEventListener("click", function(e) {
         if (!input.contains(e.target) && !dropdown.contains(e.target)) {

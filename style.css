@@ -59,16 +59,16 @@
     --input-focus-ring: rgba(59, 130, 246, 0.22);
 
     --btn-primary-bg: linear-gradient(135deg, #10b981 0%, #059669 100%);
-    --btn-primary-shadow: rgba(16, 185, 129, 0.35);
+    --btn-primary-shadow: rgba(0, 0, 0, 0.08);
 
     --btn-indigo-bg: linear-gradient(135deg, #6366f1 0%, #4f46e5 100%);
-    --btn-indigo-shadow: rgba(99, 102, 241, 0.35);
+    --btn-indigo-shadow: rgba(0, 0, 0, 0.08);
 
     --btn-danger-bg: linear-gradient(135deg, #ef4444 0%, #dc2626 100%);
-    --btn-danger-shadow: rgba(239, 68, 68, 0.35);
+    --btn-danger-shadow: rgba(0, 0, 0, 0.08);
 
     --btn-warning-bg: linear-gradient(135deg, #f59e0b 0%, #d97706 100%);
-    --btn-warning-shadow: rgba(245, 158, 11, 0.35);
+    --btn-warning-shadow: rgba(0, 0, 0, 0.08);
 
     --sec-warning-bg: rgba(254, 243, 199, 0.5);
     --sec-warning-border: #fcd34d;
@@ -118,16 +118,16 @@
     --input-focus-ring: rgba(96, 165, 250, 0.25);
 
     --btn-primary-bg: linear-gradient(135deg, #10b981 0%, #059669 100%);
-    --btn-primary-shadow: rgba(16, 185, 129, 0.45);
+    --btn-primary-shadow: rgba(0, 0, 0, 0.18);
 
     --btn-indigo-bg: linear-gradient(135deg, #6366f1 0%, #4f46e5 100%);
-    --btn-indigo-shadow: rgba(99, 102, 241, 0.45);
+    --btn-indigo-shadow: rgba(0, 0, 0, 0.18);
 
     --btn-danger-bg: linear-gradient(135deg, #ef4444 0%, #dc2626 100%);
-    --btn-danger-shadow: rgba(239, 68, 68, 0.45);
+    --btn-danger-shadow: rgba(0, 0, 0, 0.18);
 
     --btn-warning-bg: linear-gradient(135deg, #f59e0b 0%, #d97706 100%);
-    --btn-warning-shadow: rgba(245, 158, 11, 0.45);
+    --btn-warning-shadow: rgba(0, 0, 0, 0.18);
 
     --sec-warning-bg: rgba(120, 53, 15, 0.24);
     --sec-warning-border: rgba(245, 158, 11, 0.35);
@@ -375,12 +375,12 @@ body {
 
 .btn-student {
     background: var(--btn-primary-bg);
-    box-shadow: 0 5px 15px var(--btn-primary-shadow);
+    box-shadow: 0 1px 3px var(--btn-primary-shadow);
 }
 
 .btn-admin {
     background: var(--btn-indigo-bg);
-    box-shadow: 0 5px 15px var(--btn-indigo-shadow);
+    box-shadow: 0 1px 3px var(--btn-indigo-shadow);
 }
 
 /* ===================================================
@@ -710,8 +710,8 @@ body {
 .logout-btn:hover {
     background: #ef4444;
     color: #ffffff;
-    box-shadow: 0 4px 14px rgba(239, 68, 68, 0.35);
-    transform: translateY(-2px);
+    box-shadow: 0 3px 8px rgba(0, 0, 0, 0.12);
+    transform: translateY(-1px);
 }
 
 /* زر التبديل بين الوضع الليلي والنهاري */
@@ -729,7 +729,7 @@ body {
     font-family: var(--font-main);
     font-size: clamp(11.5px, 2.2vw, 13px);
     font-weight: 700;
-    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.05);
+    box-shadow: none;
     margin-top: 0;
     width: auto;
     white-space: nowrap;
@@ -737,8 +737,8 @@ body {
 
 .theme-toggle-btn:hover {
     background: var(--toggle-hover);
-    transform: translateY(-2px);
-    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+    transform: translateY(-1px);
+    box-shadow: 0 3px 8px rgba(0, 0, 0, 0.08);
 }
 
 .theme-toggle-btn i {
@@ -940,66 +940,53 @@ button {
     font-weight: 700;
     color: #ffffff;
     background: var(--btn-indigo-bg);
-    box-shadow: 0 6px 18px var(--btn-indigo-shadow);
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
     cursor: pointer;
     display: inline-flex;
     align-items: center;
     justify-content: center;
     gap: 9px;
-    transition: all 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+    transition: transform 0.2s ease, box-shadow 0.2s ease, filter 0.2s ease;
     position: relative;
     overflow: hidden;
     touch-action: manipulation;
 }
 
-button::after {
-    content: '';
-    position: absolute;
-    top: 0;
-    left: -100%;
-    width: 100%;
-    height: 100%;
-    background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.2), transparent);
-    transition: left 0.6s ease;
-}
-
 button:hover {
-    transform: translateY(-2px);
-    box-shadow: 0 9px 24px var(--btn-indigo-shadow);
-}
-
-button:hover::after {
-    left: 100%;
+    transform: translateY(-1.5px);
+    filter: brightness(1.06);
+    box-shadow: 0 4px 10px rgba(0, 0, 0, 0.12);
 }
 
 button:active {
     transform: scale(0.98) translateY(0);
+    filter: brightness(0.97);
 }
 
 /* ألوان الأزرار المتخصصة */
 button.btn-success {
     background: var(--btn-primary-bg);
-    box-shadow: 0 6px 18px var(--btn-primary-shadow);
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
 }
 button.btn-success:hover {
-    box-shadow: 0 9px 24px var(--btn-primary-shadow);
+    box-shadow: 0 4px 10px rgba(0, 0, 0, 0.12);
 }
 
 button.btn-warning {
     background: var(--btn-warning-bg);
     color: #ffffff;
-    box-shadow: 0 6px 18px var(--btn-warning-shadow);
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
 }
 button.btn-warning:hover {
-    box-shadow: 0 9px 24px var(--btn-warning-shadow);
+    box-shadow: 0 4px 10px rgba(0, 0, 0, 0.12);
 }
 
 button.btn-danger {
     background: var(--btn-danger-bg);
-    box-shadow: 0 6px 18px var(--btn-danger-shadow);
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
 }
 button.btn-danger:hover {
-    box-shadow: 0 9px 24px var(--btn-danger-shadow);
+    box-shadow: 0 4px 10px rgba(0, 0, 0, 0.12);
 }
 
 /* ===================================================
@@ -1910,35 +1897,36 @@ button.btn-danger:hover {
     justify-content: center;
     gap: 10px;
     cursor: pointer;
-    transition: all 0.25s cubic-bezier(0.16, 1, 0.3, 1);
-    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.1);
+    transition: transform 0.2s ease, box-shadow 0.2s ease, filter 0.2s ease;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
 }
 
 .btn-payment:hover {
-    transform: translateY(-2px);
-    box-shadow: 0 8px 22px rgba(0, 0, 0, 0.18);
+    transform: translateY(-1.5px);
+    filter: brightness(1.06);
+    box-shadow: 0 4px 10px rgba(0, 0, 0, 0.12);
 }
 
 /* زر انستا باي (بنفسجي مميز) */
 .btn-instapay-pay {
     background: linear-gradient(135deg, #7c3aed 0%, #5b21b6 100%);
     color: #ffffff;
-    box-shadow: 0 6px 16px rgba(124, 58, 237, 0.35);
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
 }
 
 .btn-instapay-pay:hover {
-    box-shadow: 0 8px 22px rgba(124, 58, 237, 0.45);
+    box-shadow: 0 4px 10px rgba(0, 0, 0, 0.12);
 }
 
 /* زر فودافون كاش (أحمر فودافون) */
 .btn-vodafone-pay {
     background: linear-gradient(135deg, #e60000 0%, #b30000 100%);
     color: #ffffff;
-    box-shadow: 0 6px 16px rgba(230, 0, 0, 0.35);
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
 }
 
 .btn-vodafone-pay:hover {
-    box-shadow: 0 8px 22px rgba(230, 0, 0, 0.45);
+    box-shadow: 0 4px 10px rgba(0, 0, 0, 0.12);
 }
 
 /* نوافذ الدفع المنبثقة */
@@ -2656,8 +2644,8 @@ button.btn-danger:hover {
     margin-top: 10px !important;
     background: linear-gradient(135deg, #10b981 0%, #059669 100%) !important;
     color: #ffffff !important;
-    border: 1px solid rgba(255, 255, 255, 0.25) !important;
-    box-shadow: 0 6px 18px rgba(16, 185, 129, 0.35) !important;
+    border: 1px solid rgba(255, 255, 255, 0.2) !important;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08) !important;
     width: 100% !important;
     display: inline-flex !important;
     align-items: center !important;
@@ -2668,13 +2656,13 @@ button.btn-danger:hover {
     padding: 11px 18px !important;
     border-radius: 12px !important;
     cursor: pointer !important;
-    transition: all 0.25s cubic-bezier(0.16, 1, 0.3, 1) !important;
+    transition: transform 0.2s ease, box-shadow 0.2s ease, filter 0.2s ease !important;
 }
 
 .btn-qr-scan-hero:hover {
-    transform: translateY(-2px) !important;
-    box-shadow: 0 9px 24px rgba(16, 185, 129, 0.48) !important;
-    background: linear-gradient(135deg, #059669 0%, #047857 100%) !important;
+    transform: translateY(-1.5px) !important;
+    box-shadow: 0 4px 10px rgba(0, 0, 0, 0.12) !important;
+    filter: brightness(1.05);
 }
 
 /* ===================================================

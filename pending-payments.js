@@ -277,10 +277,18 @@ function renderPendingCards(list) {
     if (container) container.innerHTML = html;
 }
 
+function debounce(fn, wait = 200) {
+    let timeout;
+    return function (...args) {
+        clearTimeout(timeout);
+        timeout = setTimeout(() => fn.apply(this, args), wait);
+    };
+}
+
 /* ===================================================
    تصفية وبحث لحظي في الكروت المعروضة
    =================================================== */
-function filterPendingCards() {
+const filterPendingCards = debounce(function() {
     const input = document.getElementById("pendingSearchInput");
     const query = input ? input.value.trim().toLowerCase() : "";
 
@@ -298,7 +306,7 @@ function filterPendingCards() {
     });
 
     renderPendingCards(filtered);
-}
+}, 180);
 
 /* ===================================================
    تأكيد عملية الدفع وحذف الطلب المؤقت والإيصال

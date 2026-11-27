@@ -21,6 +21,15 @@
     <link rel="apple-touch-icon" href="logo.png">
 
     <style>
+        /* ربط المتغيرات المحلية بمتغيرات style.css لضمان تناسق الألوان */
+        :root {
+            --border-color: var(--section-border);
+            --text-primary: var(--text-title);
+            --text-secondary: var(--text-body);
+            --shadow-sm: 0 4px 12px rgba(15, 23, 42, 0.05);
+            --shadow-md: 0 10px 25px rgba(15, 23, 42, 0.1);
+        }
+
         /* كروت الإحصائيات المالية العلوية */
         .stats-grid {
             display: grid;

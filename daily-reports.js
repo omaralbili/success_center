@@ -314,9 +314,17 @@ function populateTeachersDropdown() {
     }
 }
 
-function applyFilters() {
-    renderReport();
+function debounce(fn, wait = 200) {
+    let timeout;
+    return function (...args) {
+        clearTimeout(timeout);
+        timeout = setTimeout(() => fn.apply(this, args), wait);
+    };
 }
+
+const applyFilters = debounce(function() {
+    renderReport();
+}, 180);
 
 function resetFilters() {
     const tSel = document.getElementById("teacherFilterSelect");

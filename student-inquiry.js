@@ -281,6 +281,17 @@ async function loadAllData(forceRefresh = false) {
     }
 }
 
+/**
+ * دالة Debounce العامة لتسريع أداء حقول الإدخال والبحث
+ */
+function debounce(fn, wait = 180) {
+    let timeout;
+    return function (...args) {
+        clearTimeout(timeout);
+        timeout = setTimeout(() => fn.apply(this, args), wait);
+    };
+}
+
 /* ───────────────────────────────────────────────────
    تهيئة شريط البحث والإكمال التلقائي
    ─────────────────────────────────────────────────── */
@@ -290,8 +301,8 @@ function initInquirySearch() {
     const clearBtn = document.getElementById("clearInquiryBtn");
     if (!input || !dropdown) return;
 
-    input.addEventListener("input", function() {
-        const query = this.value.trim().toLowerCase();
+    const performSearch = () => {
+        const query = input.value.trim().toLowerCase();
 
         if (clearBtn) {
             clearBtn.style.display = query ? "flex" : "none";
@@ -401,7 +412,9 @@ function initInquirySearch() {
                 selectStudent(selected.rawName || selected.name, selected.category, selected.grade);
             });
         });
-    });
+    };
+
+    input.addEventListener("input", debounce(performSearch, 150));
 
     // البحث عند الضغط على Enter
     input.addEventListener("keydown", function(e) {

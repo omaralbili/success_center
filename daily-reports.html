@@ -104,7 +104,7 @@
             background: var(--cyan-gradient);
             color: #ffffff;
             border-color: transparent;
-            box-shadow: 0 2px 8px rgba(2, 132, 199, 0.35);
+            box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
         }
 
         .filters-secondary-grid {
@@ -374,13 +374,14 @@
             display: inline-flex;
             align-items: center;
             gap: 8px;
-            box-shadow: 0 4px 14px rgba(16, 185, 129, 0.3);
-            transition: all 0.2s ease;
+            box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
+            transition: transform 0.2s ease, box-shadow 0.2s ease, filter 0.2s ease;
         }
 
         .btn-print-action:hover {
-            transform: translateY(-2px);
-            box-shadow: 0 6px 18px rgba(16, 185, 129, 0.4);
+            transform: translateY(-1.5px);
+            filter: brightness(1.06);
+            box-shadow: 0 4px 10px rgba(0, 0, 0, 0.12);
         }
 
         .btn-excel-action {
@@ -396,12 +397,14 @@
             display: inline-flex;
             align-items: center;
             gap: 8px;
-            box-shadow: 0 4px 14px rgba(2, 132, 199, 0.3);
-            transition: all 0.2s ease;
+            box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
+            transition: transform 0.2s ease, box-shadow 0.2s ease, filter 0.2s ease;
         }
 
         .btn-excel-action:hover {
-            transform: translateY(-2px);
+            transform: translateY(-1.5px);
+            filter: brightness(1.06);
+            box-shadow: 0 4px 10px rgba(0, 0, 0, 0.12);
         }
 
         .btn-back-dashboard {

@@ -459,6 +459,27 @@
         <button class="btn-warning" onclick="clearTeacherDues()"><i class="fa-solid fa-broom"></i> تصفية حساب هذه الفرقة</button>
     </div>
 
+    <!-- قسم لوحة التحكم والإحصائيات الشاملة والأرباح (خاص بالإدارة فقط) -->
+    <div id="sectionDashboard" class="section admin-only" style="background: linear-gradient(135deg, rgba(99, 102, 241, 0.12) 0%, rgba(245, 158, 11, 0.10) 100%); border: 2px solid rgba(99, 102, 241, 0.35); box-shadow: 0 10px 25px rgba(99, 102, 241, 0.1);">
+        <div class="responsive-action-row" style="align-items: center;">
+            <div class="input-cell">
+                <div style="display: inline-flex; align-items: center; gap: 6px; background: rgba(99, 102, 241, 0.15); color: #6366f1; padding: 4px 10px; border-radius: 8px; font-size: 11.5px; font-weight: 800; margin-bottom: 6px;">
+                    <i class="fa-solid fa-sparkles"></i> لوحة القيادة العليا
+                </div>
+                <h2 style="margin: 0 0 6px 0;"><i class="fa-solid fa-chart-pie" style="color: #6366f1;"></i> داشبورد الإحصائيات الشاملة وأرباح السنتر</h2>
+                <p style="margin: 0; font-size: 13.5px; color: var(--text-muted);">تحليل فوري لتحصيلات المعلمين الشهرية، تحديد نسب خصم المكان، استخراج مستحقات كل مدرس، وحساب صافي أرباح السنتر بعد خصم المصروفات.</p>
+            </div>
+            <div class="btn-cell">
+                <a href="dashboard.html" target="_blank" style="text-decoration: none; display: block;">
+                    <button type="button" class="btn-indigo" style="margin-top: 0; background: linear-gradient(135deg, #6366f1 0%, #4338ca 100%); box-shadow: 0 4px 16px rgba(99, 102, 241, 0.35); padding: 13px 24px; font-size: 14.5px; font-weight: 800;" title="فتح الداشبورد الشاملة">
+                        <i class="fa-solid fa-gauge-high"></i>
+                        <span>فتح الداشبورد</span>
+                    </button>
+                </a>
+            </div>
+        </div>
+    </div>
+
     <!-- 5. قسم بوابة إضافة الطلاب (خاص بالإدارة فقط) -->
     <div id="sectionManageStudents" class="section admin-only" style="background: linear-gradient(135deg, rgba(99, 102, 241, 0.08) 0%, rgba(16, 185, 129, 0.08) 100%); border-color: rgba(99, 102, 241, 0.3);">
         <div class="responsive-action-row" style="align-items: center;">

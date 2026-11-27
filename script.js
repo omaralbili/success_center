@@ -55,10 +55,16 @@ function convertAmountToEnglish(input) {
     try { input.setSelectionRange(pos, pos); } catch(_) {}
 }
 
-/* ===================================================
-   طابور الطلبات – يضمن إرسال بيانات التحصيل بالترتيب
-   عند التزامن بين أكثر من مستخدم في نفس الوقت
-   =================================================== */
+/**
+ * دالة Debounce العامة لتحسين الأداء ومنع إرهاق المتصفح في عمليات البحث والإدخال
+ */
+function debounce(fn, wait = 250) {
+    let timeout;
+    return function (...args) {
+        clearTimeout(timeout);
+        timeout = setTimeout(() => fn.apply(this, args), wait);
+    };
+}
 const _txQueue = { pending: [], running: false };
 
 function enqueueTransaction(fn) {
@@ -437,6 +443,32 @@ function updateGrades(catId, gradeId) {
 
 let allTeachersList = [];
 let allStudentsList = [];
+// هياكل بيانات وفهارس سريعة O(1) للبحث اللحظي
+let _studentsMetaIndex = new Map(); // key: normName_cat_grade -> [items]
+let _studentsNormList = []; // [ { ...item, normName: string } ]
+
+function rebuildStudentsIndex() {
+    _studentsMetaIndex.clear();
+    _studentsNormList = [];
+
+    for (let i = 0; i < allStudentsList.length; i++) {
+        const item = allStudentsList[i];
+        const norm = normalizeArabicName(item.studentName);
+        const cat = (item.category || '').trim();
+        const grd = (item.grade || '').trim();
+
+        _studentsNormList.push({
+            ...item,
+            normName: norm
+        });
+
+        const key = `${norm}___${cat}___${grd}`;
+        if (!_studentsMetaIndex.has(key)) {
+            _studentsMetaIndex.set(key, []);
+        }
+        _studentsMetaIndex.get(key).push(item);
+    }
+}
 
 function populateTeacherSelects(list) {
     const selects = [
@@ -494,6 +526,7 @@ async function loadStudentsDatabase(forceRefresh = false) {
     if (cached) {
         try {
             allStudentsList = JSON.parse(cached);
+            rebuildStudentsIndex();
         } catch(_) {}
     }
 
@@ -511,6 +544,7 @@ async function loadStudentsDatabase(forceRefresh = false) {
                 grade: (item.grade || '').trim()
             })).filter(s => s.studentName);
 
+            rebuildStudentsIndex();
             localStorage.setItem('center_students_db_cache', JSON.stringify(allStudentsList));
         }
     } catch (e) {
@@ -536,25 +570,39 @@ function getTeachersForStudent(studentName, category, grade) {
     const normCat = (category || '').trim();
     const normGrd = (grade || '').trim();
 
-    const matches = allStudentsList.filter(s => {
-        const matchName = normalizeArabicName(s.studentName) === norm;
-        if (!matchName) return false;
-        
-        // إذا تم تمرير الفئة والصف، يجب تطابقهما بدقة متناهية
-        if (normCat && (s.category || '').trim() !== normCat) return false;
-        if (normGrd && (s.grade || '').trim() !== normGrd) return false;
-        
-        return true;
-    });
-    
-    // استبعاد التكرارات لنفس المدرس في نفس الفرقة
-    const uniqueMap = new Map();
-    matches.forEach(item => {
-        const t = (item.teacherName || '').trim();
-        if (t && !uniqueMap.has(t)) {
-            uniqueMap.set(t, item);
+    // فحص الفهرس المباشر O(1) لو البيانات محددة
+    if (normCat && normGrd) {
+        const key = `${norm}___${normCat}___${normGrd}`;
+        if (_studentsMetaIndex.has(key)) {
+            const list = _studentsMetaIndex.get(key);
+            const uniqueMap = new Map();
+            for (let i = 0; i < list.length; i++) {
+                const item = list[i];
+                const t = (item.teacherName || '').trim();
+                if (t && !uniqueMap.has(t)) {
+                    uniqueMap.set(t, item);
+                }
+            }
+            return Array.from(uniqueMap.values());
         }
-    });
+    }
+
+    // بحث سريع عبر الفهرس المطبع _studentsNormList
+    const targetList = _studentsNormList.length ? _studentsNormList : allStudentsList;
+    const uniqueMap = new Map();
+
+    for (let i = 0; i < targetList.length; i++) {
+        const s = targetList[i];
+        const sNorm = s.normName || normalizeArabicName(s.studentName);
+        if (sNorm !== norm) continue;
+        if (normCat && (s.category || '').trim() !== normCat) continue;
+        if (normGrd && (s.grade || '').trim() !== normGrd) continue;
+
+        const t = (s.teacherName || '').trim();
+        if (t && !uniqueMap.has(t)) {
+            uniqueMap.set(t, s);
+        }
+    }
     return Array.from(uniqueMap.values());
 }
 
@@ -847,10 +895,13 @@ function initStudentAutocomplete() {
         const normQuery = normalizeArabicName(query);
         
         // تجميع النتائج حسب المفتاح الفريد: (اسم الطالب + الفئة الدراسية + الصف الدراسي)
-        // لمنع تداخل الطلاب الذين يحملون نفس الاسم في صفوف أو مراحل مختلفة!
+        // مع استخدام الفهرس المجهز مسبقاً لأعلى كفاءة وسرعة
         const studentsGroupMap = new Map();
-        allStudentsList.forEach(item => {
-            const normStudent = normalizeArabicName(item.studentName);
+        const targetList = _studentsNormList.length ? _studentsNormList : allStudentsList;
+
+        for (let i = 0; i < targetList.length; i++) {
+            const item = targetList[i];
+            const normStudent = item.normName || normalizeArabicName(item.studentName);
             if (normStudent.includes(normQuery)) {
                 const cat = (item.category || '').trim();
                 const grd = (item.grade || '').trim();
@@ -866,7 +917,7 @@ function initStudentAutocomplete() {
                 }
                 studentsGroupMap.get(uniqueStudentKey).records.push(item);
             }
-        });
+        }
 
         const groups = Array.from(studentsGroupMap.values());
 

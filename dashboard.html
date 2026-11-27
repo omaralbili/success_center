@@ -1,0 +1,1042 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0">
+    <title>داشبورد الإحصائيات والأرباح - سنتر النجاح</title>
+
+    <!-- خط Cairo المميز -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+
+    <!-- Font Awesome -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+
+    <!-- Chart.js للرسوم البيانية التفاعلية -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+
+    <!-- CSS العام للنظام -->
+    <link rel="stylesheet" href="style.css">
+
+    <!-- Favicon -->
+    <link rel="icon" type="image/png" href="logo.png">
+    <link rel="apple-touch-icon" href="logo.png">
+
+    <style>
+        /* ربط المتغيرات المحلية بمتغيرات style.css لضمان تناسق الألوان 100% */
+        :root {
+            --bg-main: var(--section-bg);
+            --text-main: var(--text-title);
+            --border-color: var(--section-border);
+            --dash-surface: #ffffff;
+            --dash-surface-soft: #f8fafc;
+            --dash-border: #e2e8f0;
+            --dash-shadow: 0 6px 20px -6px rgba(15, 23, 42, 0.08);
+            --dash-shadow-hover: 0 14px 28px -8px rgba(79, 70, 229, 0.14);
+        }
+
+        [data-theme="dark"] {
+            --bg-main: rgba(15, 23, 42, 0.72);
+            --text-main: #f8fafc;
+            --border-color: rgba(255, 255, 255, 0.1);
+            --dash-surface: rgba(30, 41, 59, 0.85);
+            --dash-surface-soft: rgba(15, 23, 42, 0.65);
+            --dash-border: rgba(255, 255, 255, 0.1);
+            --dash-shadow: 0 8px 24px -6px rgba(0, 0, 0, 0.45);
+            --dash-shadow-hover: 0 16px 32px -8px rgba(99, 102, 241, 0.25);
+        }
+
+        /* توسيع الحاوية الرئيسية للداشبورد مع الحفاظ على هوية .container من style.css */
+        .container.dashboard-container {
+            max-width: 1360px;
+            width: 100%;
+            margin: 16px auto 40px;
+        }
+
+        /* زر العودة للرئيسية في الهيدر */
+        .nav-home-btn {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            padding: 10px 18px;
+            border-radius: 12px;
+            background: var(--btn-indigo-bg);
+            color: #ffffff;
+            text-decoration: none;
+            font-size: 13.5px;
+            font-weight: 700;
+            box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
+            transition: transform 0.2s ease, box-shadow 0.2s ease, filter 0.2s ease;
+        }
+        .nav-home-btn:hover {
+            transform: translateY(-1.5px);
+            filter: brightness(1.06);
+            box-shadow: 0 4px 10px rgba(0, 0, 0, 0.12);
+        }
+
+        /* ===================================================
+           مؤشر التحميل الزجاجي (Modern Glass Loader)
+           =================================================== */
+        .premium-loader-overlay {
+            position: fixed;
+            inset: 0;
+            z-index: 999999;
+            background: rgba(15, 23, 42, 0.65);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            display: none;
+            align-items: center;
+            justify-content: center;
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.3s ease;
+        }
+        .premium-loader-overlay.active {
+            display: flex;
+            opacity: 1;
+            pointer-events: auto;
+        }
+        .premium-loader-card {
+            background: var(--dash-surface);
+            border: 1px solid var(--dash-border);
+            border-radius: 24px;
+            padding: 34px 42px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.4);
+            text-align: center;
+            max-width: 360px;
+            width: 90%;
+        }
+        .loader-ring-wrapper {
+            position: relative;
+            width: 76px;
+            height: 76px;
+            margin-bottom: 18px;
+        }
+        .loader-ring-spin {
+            position: absolute;
+            inset: 0;
+            border-radius: 50%;
+            border: 4px solid transparent;
+            border-top-color: #6366f1;
+            border-right-color: #10b981;
+            animation: ringSpin 1s linear infinite;
+        }
+        .loader-ring-pulse {
+            position: absolute;
+            inset: 8px;
+            border-radius: 50%;
+            background: rgba(99, 102, 241, 0.12);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 24px;
+            color: #6366f1;
+        }
+        @keyframes ringSpin {
+            to { transform: rotate(360deg); }
+        }
+        .loader-text-title {
+            font-size: 16px;
+            font-weight: 800;
+            color: var(--text-title);
+            margin: 0 0 6px;
+        }
+        .loader-text-sub {
+            font-size: 13px;
+            color: var(--text-muted);
+            margin: 0;
+        }
+
+        /* ===================================================
+           شريط الفلاتر والتحكم (Filter & Action Bar)
+           =================================================== */
+        .dash-filter-bar {
+            background: var(--dash-surface-soft);
+            border: 1.5px solid var(--dash-border);
+            border-radius: 18px;
+            padding: 16px 20px;
+            margin-bottom: 18px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            gap: 14px;
+        }
+        .dash-filter-title {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        .dash-filter-title-icon {
+            width: 40px;
+            height: 40px;
+            border-radius: 12px;
+            background: rgba(99, 102, 241, 0.12);
+            color: #6366f1;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 18px;
+            flex-shrink: 0;
+        }
+        .dash-filter-title h2 {
+            margin: 0;
+            font-size: 16px;
+            font-weight: 800;
+            color: var(--text-title);
+        }
+        .dash-filter-title p {
+            margin: 2px 0 0;
+            font-size: 12.5px;
+            color: var(--text-muted);
+            font-weight: 600;
+        }
+
+        .dash-control-actions {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            flex-wrap: wrap;
+        }
+        .filter-chip-wrapper {
+            background: var(--input-bg);
+            border: 1.5px solid var(--input-border);
+            border-radius: 12px;
+            padding: 6px 12px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        .filter-chip-wrapper label {
+            font-size: 12.5px;
+            font-weight: 800;
+            color: var(--text-muted);
+            margin: 0;
+            display: flex;
+            align-items: center;
+            gap: 5px;
+            white-space: nowrap;
+        }
+        .custom-dash-select, .custom-dash-input {
+            border: none;
+            background: transparent;
+            color: var(--input-color);
+            font-family: var(--font-main);
+            font-size: 13px;
+            font-weight: 700;
+            outline: none;
+            cursor: pointer;
+            padding: 3px 4px;
+            margin: 0;
+            width: auto;
+            min-height: auto;
+        }
+        .custom-dash-select option {
+            background: var(--dash-surface);
+            color: var(--text-title);
+        }
+
+        .btn-modern {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 7px;
+            padding: 9px 16px;
+            border-radius: 12px;
+            font-family: var(--font-main);
+            font-size: 13px;
+            font-weight: 800;
+            border: none;
+            cursor: pointer;
+            text-decoration: none;
+            width: auto;
+            margin: 0;
+            min-height: 40px;
+            transition: transform 0.2s ease, box-shadow 0.2s ease;
+        }
+        .btn-modern-primary {
+            background: var(--btn-primary-bg);
+            color: #fff;
+            box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
+        }
+        .btn-modern-primary:hover {
+            transform: translateY(-1.5px);
+            filter: brightness(1.06);
+            box-shadow: 0 4px 10px rgba(0, 0, 0, 0.12);
+        }
+        .btn-modern-ghost {
+            background: var(--input-bg);
+            border: 1.5px solid var(--input-border);
+            color: var(--text-title);
+            box-shadow: none;
+        }
+        .btn-modern-ghost:hover {
+            transform: translateY(-1.5px);
+            border-color: #6366f1;
+            color: #6366f1;
+            box-shadow: 0 3px 8px rgba(0, 0, 0, 0.06);
+        }
+
+        /* ===================================================
+           شريط نسبة السنتر التفاعلي
+           =================================================== */
+        .share-control-pill-box {
+            background: linear-gradient(135deg, rgba(99, 102, 241, 0.08) 0%, rgba(16, 185, 129, 0.06) 100%);
+            border: 1.5px solid rgba(99, 102, 241, 0.22);
+            border-radius: 18px;
+            padding: 14px 20px;
+            margin-bottom: 22px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            gap: 14px;
+        }
+        .share-pill-left {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            flex: 1;
+            min-width: 240px;
+        }
+        .share-icon-circle {
+            width: 42px;
+            height: 42px;
+            border-radius: 12px;
+            background: var(--btn-indigo-bg);
+            color: #ffffff;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 18px;
+            flex-shrink: 0;
+            box-shadow: 0 4px 10px var(--btn-indigo-shadow);
+        }
+        .share-pill-right {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            background: var(--input-bg);
+            padding: 6px 14px;
+            border-radius: 12px;
+            border: 1.5px solid var(--input-border);
+        }
+        .share-number-input {
+            width: 68px !important;
+            border: none !important;
+            background: transparent !important;
+            font-family: var(--font-main);
+            font-size: 18px !important;
+            font-weight: 900 !important;
+            color: #6366f1 !important;
+            text-align: center;
+            outline: none;
+            padding: 2px !important;
+            margin: 0 !important;
+            box-shadow: none !important;
+        }
+
+        /* ===================================================
+           الكروت الإحصائية (KPI Cards)
+           =================================================== */
+        .stats-cards-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(225px, 1fr));
+            gap: 16px;
+            margin-bottom: 22px;
+        }
+        .kpi-card {
+            background: var(--dash-surface);
+            border: 1.5px solid var(--dash-border);
+            border-radius: 20px;
+            padding: 18px 20px;
+            box-shadow: var(--dash-shadow);
+            position: relative;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            transition: transform 0.25s ease, box-shadow 0.25s ease;
+        }
+        .kpi-card:hover {
+            transform: translateY(-4px);
+            box-shadow: var(--dash-shadow-hover);
+        }
+        .kpi-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-bottom: 12px;
+            gap: 8px;
+        }
+        .kpi-title {
+            font-size: 13px;
+            font-weight: 800;
+            color: var(--text-muted);
+        }
+        .kpi-icon-wrap {
+            width: 40px;
+            height: 40px;
+            border-radius: 12px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 17px;
+            color: #fff;
+            flex-shrink: 0;
+        }
+        .kpi-value-row {
+            display: flex;
+            align-items: baseline;
+            gap: 6px;
+            margin-bottom: 8px;
+        }
+        .kpi-num {
+            font-size: 26px;
+            font-weight: 900;
+            color: var(--text-title);
+            line-height: 1.2;
+        }
+        .kpi-currency {
+            font-size: 12.5px;
+            font-weight: 800;
+            color: var(--text-muted);
+        }
+        .kpi-footer-badge {
+            font-size: 11.5px;
+            font-weight: 700;
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            padding: 4px 10px;
+            border-radius: 8px;
+            width: fit-content;
+        }
+
+        /* ألوان الكروت المتناسقة */
+        .card-revenue { border-top: 4px solid #6366f1; }
+        .card-revenue .kpi-icon-wrap { background: linear-gradient(135deg, #6366f1, #4f46e5); }
+        .card-revenue .kpi-num { color: #6366f1; }
+        .card-revenue .kpi-footer-badge { background: rgba(99, 102, 241, 0.12); color: #6366f1; }
+
+        .card-dues { border-top: 4px solid #10b981; }
+        .card-dues .kpi-icon-wrap { background: linear-gradient(135deg, #10b981, #059669); }
+        .card-dues .kpi-num { color: #10b981; }
+        .card-dues .kpi-footer-badge { background: rgba(16, 185, 129, 0.12); color: #059669; }
+        [data-theme="dark"] .card-dues .kpi-footer-badge { color: #34d399; }
+
+        .card-center { border-top: 4px solid #0284c7; }
+        .card-center .kpi-icon-wrap { background: linear-gradient(135deg, #0284c7, #0369a1); }
+        .card-center .kpi-num { color: #0284c7; }
+        [data-theme="dark"] .card-center .kpi-num { color: #38bdf8; }
+        .card-center .kpi-footer-badge { background: rgba(2, 132, 199, 0.12); color: #0284c7; }
+        [data-theme="dark"] .card-center .kpi-footer-badge { color: #38bdf8; }
+
+        .card-expenses { border-top: 4px solid #ef4444; }
+        .card-expenses .kpi-icon-wrap { background: linear-gradient(135deg, #f43f5e, #e11d48); }
+        .card-expenses .kpi-num { color: #ef4444; }
+        .card-expenses .kpi-footer-badge { background: rgba(239, 68, 68, 0.12); color: #ef4444; }
+
+        .card-profit {
+            border-top: 4px solid #f59e0b;
+            background: linear-gradient(135deg, rgba(245, 158, 11, 0.08) 0%, var(--dash-surface) 100%);
+        }
+        .card-profit .kpi-icon-wrap { background: linear-gradient(135deg, #f59e0b, #d97706); }
+        .card-profit .kpi-num { color: #d97706; }
+        [data-theme="dark"] .card-profit .kpi-num { color: #fbbf24; }
+        .card-profit .kpi-footer-badge { background: rgba(245, 158, 11, 0.15); color: #b45309; font-weight: 800; }
+        [data-theme="dark"] .card-profit .kpi-footer-badge { color: #fbbf24; }
+
+        /* ===================================================
+           قسم الرسوم البيانية التفاعلية (Charts)
+           =================================================== */
+        .dash-charts-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(420px, 1fr));
+            gap: 18px;
+            margin-bottom: 22px;
+        }
+        .chart-card-box, .table-card-box, .widget-card {
+            background: var(--dash-surface);
+            border: 1.5px solid var(--dash-border);
+            border-radius: 20px;
+            padding: 20px 22px;
+            box-shadow: var(--dash-shadow);
+        }
+        .table-card-box {
+            margin-bottom: 22px;
+        }
+        .chart-card-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            gap: 12px;
+            margin-bottom: 16px;
+            padding-bottom: 12px;
+            border-bottom: 1px solid var(--dash-border);
+        }
+        .chart-card-title {
+            font-size: 15.5px;
+            font-weight: 800;
+            color: var(--text-title);
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            margin: 0;
+        }
+        .chart-canvas-container {
+            position: relative;
+            height: 275px;
+            width: 100%;
+        }
+
+        /* ===================================================
+           جدول حسابات المعلمين (Teachers Table)
+           =================================================== */
+        .table-search-input {
+            padding: 8px 14px !important;
+            border-radius: 10px !important;
+            border: 1.5px solid var(--input-border) !important;
+            background: var(--input-bg) !important;
+            color: var(--input-color) !important;
+            font-family: var(--font-main);
+            font-size: 13px !important;
+            font-weight: 700;
+            width: 210px !important;
+            margin: 0 !important;
+            outline: none;
+        }
+        .table-search-input:focus {
+            border-color: #6366f1 !important;
+            box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.15) !important;
+        }
+
+        .custom-teachers-table {
+            width: 100%;
+            border-collapse: separate;
+            border-spacing: 0 8px;
+            font-size: 13.5px;
+            text-align: center;
+            white-space: nowrap;
+        }
+        .custom-teachers-table thead th {
+            background: var(--dash-surface-soft);
+            color: var(--text-muted);
+            font-weight: 800;
+            font-size: 12.5px;
+            padding: 11px 14px;
+            border: none;
+        }
+        .custom-teachers-table thead th:first-child { border-radius: 0 10px 10px 0; }
+        .custom-teachers-table thead th:last-child { border-radius: 10px 0 0 10px; }
+
+        .custom-teachers-table tbody tr {
+            background: var(--dash-surface-soft);
+            transition: transform 0.2s ease, box-shadow 0.2s ease;
+        }
+        .custom-teachers-table tbody tr:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 16px rgba(99, 102, 241, 0.1);
+        }
+        .custom-teachers-table tbody td {
+            padding: 12px 14px;
+            border-top: 1px solid var(--dash-border);
+            border-bottom: 1px solid var(--dash-border);
+            font-weight: 700;
+            vertical-align: middle;
+            color: var(--text-title);
+        }
+        .custom-teachers-table tbody td:first-child {
+            border-right: 1px solid var(--dash-border);
+            border-radius: 0 12px 12px 0;
+        }
+        .custom-teachers-table tbody td:last-child {
+            border-left: 1px solid var(--dash-border);
+            border-radius: 12px 0 0 12px;
+        }
+
+        .teacher-pct-badge-input {
+            width: 66px !important;
+            text-align: center;
+            padding: 5px 6px !important;
+            border-radius: 8px !important;
+            border: 1.5px solid var(--input-border) !important;
+            background: var(--input-bg) !important;
+            color: var(--input-color) !important;
+            font-weight: 800 !important;
+            font-size: 13.5px !important;
+            margin: 0 !important;
+            outline: none;
+        }
+        .teacher-pct-badge-input:focus {
+            border-color: #6366f1 !important;
+        }
+
+        .custom-teachers-table tfoot tr {
+            background: rgba(99, 102, 241, 0.1);
+        }
+        .custom-teachers-table tfoot td {
+            padding: 14px;
+            font-weight: 900;
+            font-size: 14px;
+            color: var(--text-title);
+            border-top: 1.5px solid rgba(99, 102, 241, 0.25);
+            border-bottom: 1.5px solid rgba(99, 102, 241, 0.25);
+        }
+        .custom-teachers-table tfoot td:first-child {
+            border-right: 1.5px solid rgba(99, 102, 241, 0.25);
+            border-radius: 0 12px 12px 0;
+        }
+        .custom-teachers-table tfoot td:last-child {
+            border-left: 1.5px solid rgba(99, 102, 241, 0.25);
+            border-radius: 12px 0 0 12px;
+        }
+
+        /* ===================================================
+           الوصول السريع والملخص التشغيلي
+           =================================================== */
+        .bottom-widgets-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+            gap: 18px;
+        }
+        .op-stat-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 12px 16px;
+            background: var(--dash-surface-soft);
+            border: 1px solid var(--dash-border);
+            border-radius: 14px;
+        }
+        .quick-nav-modern {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(135px, 1fr));
+            gap: 10px;
+        }
+        .quick-link-box {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            padding: 14px 10px;
+            background: var(--dash-surface-soft);
+            border: 1.5px solid var(--dash-border);
+            border-radius: 14px;
+            color: var(--text-title);
+            text-decoration: none;
+            font-size: 12.5px;
+            font-weight: 800;
+            transition: all 0.2s ease;
+            text-align: center;
+        }
+        .quick-link-box i {
+            font-size: 20px;
+        }
+        .quick-link-box:hover {
+            transform: translateY(-3px);
+            border-color: #6366f1;
+            color: #6366f1;
+            box-shadow: 0 6px 16px rgba(99, 102, 241, 0.14);
+        }
+
+        /* الطباعة */
+        @media print {
+            .header-bar, .dash-filter-bar, .share-control-pill-box, .btn-modern, .bottom-widgets-grid {
+                display: none !important;
+            }
+            .container.dashboard-container {
+                max-width: 100% !important;
+                box-shadow: none !important;
+                border: none !important;
+                padding: 0 !important;
+            }
+            body {
+                background: #fff !important;
+                color: #000 !important;
+            }
+        }
+
+        @media (max-width: 768px) {
+            .dash-charts-grid {
+                grid-template-columns: 1fr;
+            }
+            .table-search-input {
+                width: 100% !important;
+            }
+            .dash-filter-bar {
+                padding: 14px;
+            }
+            .filter-chip-wrapper {
+                width: 100%;
+                justify-content: space-between;
+            }
+        }
+    </style>
+</head>
+<body>
+
+    <!-- الفقاعات الضوئية التفاعلية للخلفية (نفس نظام style.css) -->
+    <div class="ambient-glow glow-1"></div>
+    <div class="ambient-glow glow-2"></div>
+    <div class="ambient-glow glow-3"></div>
+
+    <!-- شريط الإشعارات -->
+    <div id="toastContainer" class="toast-container"></div>
+
+    <!-- مؤشر التحميل الزجاجي -->
+    <div id="loadingOverlay" class="premium-loader-overlay">
+        <div class="premium-loader-card">
+            <div class="loader-ring-wrapper">
+                <div class="loader-ring-spin"></div>
+                <div class="loader-ring-pulse">
+                    <i class="fa-solid fa-chart-line"></i>
+                </div>
+            </div>
+            <h3 class="loader-text-title" id="loadingTitle">جاري استخراج البيانات المالية</h3>
+            <p class="loader-text-sub" id="loadingText">نظام سنتر النجاح يحلل المعاملات والأرباح...</p>
+        </div>
+    </div>
+
+    <!-- الحاوية الرئيسية المتوافقة 100% مع تصميم المشروع -->
+    <div class="container dashboard-container">
+
+        <!-- شريط الرأس الموحد للمشروع -->
+        <div class="header-bar">
+            <div class="brand-wrapper">
+                <img src="logo.png" alt="شعار سنتر النجاح" class="header-logo">
+                <div class="brand-text">
+                    <h1>داشبورد الإحصائيات والأرباح</h1>
+                    <p>الإدارة المالية والتشغيلية • متابعة لحظية لتحصيلات المدرسين والأرباح</p>
+                </div>
+            </div>
+
+            <div class="header-actions">
+                <button id="themeToggle" class="theme-toggle-btn" onclick="toggleTheme()" type="button" title="تبديل الوضع">
+                    <i class="fa-solid fa-moon"></i>
+                    <span>الوضع الليلي</span>
+                </button>
+
+                <a href="index.html" class="nav-home-btn" title="العودة لشاشة الدخول والتحصيل">
+                    <i class="fa-solid fa-house"></i>
+                    <span>الرئيسية</span>
+                </a>
+            </div>
+        </div>
+
+        <!-- شريط الفلاتر والتحكم بالفترات -->
+        <div class="dash-filter-bar">
+            <div class="dash-filter-title">
+                <div class="dash-filter-title-icon">
+                    <i class="fa-solid fa-gauge-high"></i>
+                </div>
+                <div>
+                    <h2>مؤشرات الأداء المالي والأرباح</h2>
+                    <p>تصفية ذكية حسب الشهر أو المعلم أو الفئة مع تحديث مباشر</p>
+                </div>
+            </div>
+
+            <div class="dash-control-actions">
+                <div class="filter-chip-wrapper">
+                    <label><i class="fa-solid fa-calendar-days" style="color: #6366f1;"></i> الفترة:</label>
+                    <select id="periodFilter" class="custom-dash-select" onchange="onPeriodChange()">
+                        <option value="current_month" selected>الشهر الحالي (تلقائي)</option>
+                        <option value="today">اليوم فقط</option>
+                        <option value="last_month">الشهر الماضي</option>
+                        <option value="custom_month">شهر وسنة محددة</option>
+                        <option value="all">كافة البيانات المسجلة</option>
+                    </select>
+                </div>
+
+                <div id="customMonthSelector" class="filter-chip-wrapper" style="display: none;">
+                    <label><i class="fa-solid fa-calendar-check" style="color: #10b981;"></i> اختر:</label>
+                    <input type="month" id="customMonthInput" class="custom-dash-input" onchange="applyFiltersAndCalculate()">
+                </div>
+
+                <div class="filter-chip-wrapper">
+                    <label><i class="fa-solid fa-chalkboard-user" style="color: #0284c7;"></i> المدرس:</label>
+                    <select id="teacherFilter" class="custom-dash-select" onchange="applyFiltersAndCalculate()">
+                        <option value="">-- كل المدرسين --</option>
+                    </select>
+                </div>
+
+                <div class="filter-chip-wrapper">
+                    <label><i class="fa-solid fa-layer-group" style="color: #8b5cf6;"></i> الفئة:</label>
+                    <select id="categoryFilter" class="custom-dash-select" onchange="applyFiltersAndCalculate()">
+                        <option value="">-- كل الفئات --</option>
+                        <option value="group:ابتدائي">المرحلة الابتدائية (الكل)</option>
+                        <option value="ابتدائي">ابتدائي (عربي)</option>
+                        <option value="ابتدائي لغات">ابتدائي لغات</option>
+                        <option value="group:اعدادي">المرحلة الإعدادية (الكل)</option>
+                        <option value="اعدادي">إعدادي (عربي)</option>
+                        <option value="اعدادي لغات">إعدادي لغات</option>
+                        <option value="group:ثانوي">المرحلة الثانوية (الكل)</option>
+                        <option value="ثانوي">ثانوي (عربي)</option>
+                        <option value="ثانوي لغات">ثانوي لغات</option>
+                    </select>
+                </div>
+
+                <button type="button" class="btn-modern btn-modern-primary" onclick="refreshDashboardData(true)" title="تحديث البيانات من السيرفر مباشرة">
+                    <i class="fa-solid fa-arrows-rotate"></i>
+                    <span>تحديث حي</span>
+                </button>
+
+                <button type="button" class="btn-modern btn-modern-ghost" onclick="window.print()" title="طباعة تقرير الحسابات">
+                    <i class="fa-solid fa-print"></i>
+                    <span>طباعة</span>
+                </button>
+            </div>
+        </div>
+
+        <!-- شريط تحكم نسبة المكان الافتراضية -->
+        <div class="share-control-pill-box">
+            <div class="share-pill-left">
+                <div class="share-icon-circle">
+                    <i class="fa-solid fa-percent"></i>
+                </div>
+                <div>
+                    <h4 style="margin: 0; font-size: 14.5px; font-weight: 800; color: var(--text-title);">
+                        نسبة خصم المكان الافتراضية للسنتر (حصة المكان)
+                    </h4>
+                    <p style="margin: 2px 0 0; font-size: 12px; color: var(--text-muted); font-weight: 600;">
+                        تُطبق تلقائياً على كل المعلمين لحساب نصيب السنتر ومستحقات المدرس، ويمكن تخصيص نسبة منفصلة لكل مدرس بالجدول أدناه.
+                    </p>
+                </div>
+            </div>
+
+            <div class="share-pill-right">
+                <span style="font-size: 13px; font-weight: 800; color: var(--text-muted);">النسبة الافتراضية:</span>
+                <input type="number" id="defaultCenterPct" class="share-number-input" min="0" max="100" value="20" step="0.5" onchange="onDefaultPctChange(this.value)">
+                <span style="font-size: 16px; font-weight: 900; color: #6366f1;">%</span>
+            </div>
+        </div>
+
+        <!-- شبكة الكروت الإحصائية الرئيسية (KPI Cards) -->
+        <div class="stats-cards-grid">
+            <!-- 1. إجمالي التحصيل -->
+            <div class="kpi-card card-revenue">
+                <div class="kpi-header">
+                    <span class="kpi-title">إجمالي التحصيل والمدفوعات</span>
+                    <div class="kpi-icon-wrap"><i class="fa-solid fa-sack-dollar"></i></div>
+                </div>
+                <div class="kpi-value-row">
+                    <span id="statTotalRevenue" class="kpi-num">0</span>
+                    <span class="kpi-currency">ج.م</span>
+                </div>
+                <div class="kpi-footer-badge" id="statTxsCountSub">
+                    <i class="fa-solid fa-receipt"></i> 0 عملية تحصيل
+                </div>
+            </div>
+
+            <!-- 2. مستحقات المعلمين -->
+            <div class="kpi-card card-dues">
+                <div class="kpi-header">
+                    <span class="kpi-title">إجمالي مستحقات المعلمين</span>
+                    <div class="kpi-icon-wrap"><i class="fa-solid fa-hand-holding-dollar"></i></div>
+                </div>
+                <div class="kpi-value-row">
+                    <span id="statTotalTeachersDues" class="kpi-num">0</span>
+                    <span class="kpi-currency">ج.م</span>
+                </div>
+                <div class="kpi-footer-badge">
+                    <i class="fa-solid fa-circle-check"></i> بعد خصم حصة السنتر
+                </div>
+            </div>
+
+            <!-- 3. نصيب السنتر -->
+            <div class="kpi-card card-center">
+                <div class="kpi-header">
+                    <span class="kpi-title">نصيب السنتر من التحصيل</span>
+                    <div class="kpi-icon-wrap"><i class="fa-solid fa-building-circle-check"></i></div>
+                </div>
+                <div class="kpi-value-row">
+                    <span id="statTotalCenterShare" class="kpi-num">0</span>
+                    <span class="kpi-currency">ج.م</span>
+                </div>
+                <div class="kpi-footer-badge">
+                    <i class="fa-solid fa-chart-pie"></i> إجمالي نسبة المكان
+                </div>
+            </div>
+
+            <!-- 4. المصروفات -->
+            <div class="kpi-card card-expenses">
+                <div class="kpi-header">
+                    <span class="kpi-title">المصروفات والمخرجات</span>
+                    <div class="kpi-icon-wrap"><i class="fa-solid fa-wallet"></i></div>
+                </div>
+                <div class="kpi-value-row">
+                    <span id="statTotalExpenses" class="kpi-num">0</span>
+                    <span class="kpi-currency">ج.م</span>
+                </div>
+                <div class="kpi-footer-badge" id="statExpensesCountSub">
+                    <i class="fa-solid fa-file-invoice"></i> مصاريف السنتر للفترة
+                </div>
+            </div>
+
+            <!-- 5. صافي الربح النهائي -->
+            <div class="kpi-card card-profit">
+                <div class="kpi-header">
+                    <span class="kpi-title" style="color: var(--text-title); font-weight: 900;">صافي ربح السنتر النهائي</span>
+                    <div class="kpi-icon-wrap"><i class="fa-solid fa-vault"></i></div>
+                </div>
+                <div class="kpi-value-row">
+                    <span id="statNetProfit" class="kpi-num">0</span>
+                    <span class="kpi-currency">ج.م</span>
+                </div>
+                <div class="kpi-footer-badge">
+                    <i class="fa-solid fa-calculator"></i> (نصيب السنتر - المصروفات)
+                </div>
+            </div>
+        </div>
+
+        <!-- قسم الرسوم البيانية التفاعلية (Charts) -->
+        <div class="dash-charts-grid">
+            <div class="chart-card-box">
+                <div class="chart-card-header">
+                    <h3 class="chart-card-title">
+                        <i class="fa-solid fa-chart-column" style="color: #6366f1;"></i>
+                        <span>توزيع تحصيلات المعلمين وحصة السنتر</span>
+                    </h3>
+                </div>
+                <div class="chart-canvas-container">
+                    <canvas id="teachersRevenueChart"></canvas>
+                </div>
+            </div>
+
+            <div class="chart-card-box">
+                <div class="chart-card-header">
+                    <h3 class="chart-card-title">
+                        <i class="fa-solid fa-chart-pie" style="color: #10b981;"></i>
+                        <span>الهيكل المالي للفترة (المستحقات ونسبة السنتر والمصاريف)</span>
+                    </h3>
+                </div>
+                <div class="chart-canvas-container">
+                    <canvas id="financialDistributionChart"></canvas>
+                </div>
+            </div>
+        </div>
+
+        <!-- جدول حسابات المعلمين -->
+        <div class="table-card-box">
+            <div class="chart-card-header">
+                <h3 class="chart-card-title">
+                    <i class="fa-solid fa-users-viewfinder" style="color: #6366f1;"></i>
+                    <span>كشف حسابات المعلمين ونسب المكان وصافي المستحقات</span>
+                </h3>
+
+                <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
+                    <input type="text" id="teacherSearchInput" class="table-search-input" placeholder="بحث باسم المدرس..." oninput="filterTeachersTable()">
+                    <button type="button" class="btn-modern btn-modern-ghost" onclick="exportTeachersToCSV()" title="تصدير كشف المعلمين إلى Excel">
+                        <i class="fa-solid fa-file-excel" style="color: #10b981;"></i>
+                        <span>تصدير Excel</span>
+                    </button>
+                    <span id="teachersCountBadge" style="background: rgba(99, 102, 241, 0.12); color: #6366f1; padding: 6px 14px; border-radius: 10px; font-weight: 800; font-size: 13px;">
+                        0 معلمين
+                    </span>
+                </div>
+            </div>
+
+            <div style="width: 100%; overflow-x: auto;">
+                <table class="custom-teachers-table" id="teachersCalcTable">
+                    <thead>
+                        <tr>
+                            <th style="width: 45px;">#</th>
+                            <th style="text-align: right;">اسم المعلم</th>
+                            <th>عدد الطلاب</th>
+                            <th>إجمالي التحصيل</th>
+                            <th>نسبة المكان (%)</th>
+                            <th>نصيب السنتر</th>
+                            <th>صافي مستحق المعلم</th>
+                            <th>الحالة</th>
+                        </tr>
+                    </thead>
+                    <tbody id="teachersCalcTableBody">
+                        <tr>
+                            <td colspan="8" style="padding: 35px; color: var(--text-muted); text-align: center;">
+                                <i class="fa-solid fa-spinner fa-spin" style="font-size: 26px; color: #6366f1; margin-bottom: 12px; display: block;"></i>
+                                جاري تحليل الحسابات...
+                            </td>
+                        </tr>
+                    </tbody>
+                    <tfoot id="teachersCalcTableFoot">
+                        <!-- تجميع تلقائي -->
+                    </tfoot>
+                </table>
+            </div>
+        </div>
+
+        <!-- بطاقات الملخص التشغيلي والوصول السريع -->
+        <div class="bottom-widgets-grid">
+            <div class="widget-card">
+                <div class="chart-card-header">
+                    <h3 class="chart-card-title" style="font-size: 15px;">
+                        <i class="fa-solid fa-gauge-simple-high" style="color: #10b981;"></i>
+                        <span>إحصائيات المنظومة الحالية</span>
+                    </h3>
+                </div>
+                <div style="display: flex; flex-direction: column; gap: 10px;">
+                    <div class="op-stat-row">
+                        <span style="font-size: 13.5px; font-weight: 700; color: var(--text-muted);"><i class="fa-solid fa-users" style="color: #6366f1; margin-left: 6px;"></i> إجمالي الطلاب المسجلين بالسنتر:</span>
+                        <b id="opTotalStudents" style="font-size: 17px; color: var(--text-title);">0</b>
+                    </div>
+                    <div class="op-stat-row">
+                        <span style="font-size: 13.5px; font-weight: 700; color: var(--text-muted);"><i class="fa-solid fa-clock-rotate-left" style="color: #f59e0b; margin-left: 6px;"></i> طلبات الدفع المعلقة (للمراجعة):</span>
+                        <b id="opPendingCount" style="font-size: 17px; color: #f59e0b;">0</b>
+                    </div>
+                    <div class="op-stat-row">
+                        <span style="font-size: 13.5px; font-weight: 700; color: var(--text-muted);"><i class="fa-solid fa-receipt" style="color: #ef4444; margin-left: 6px;"></i> إجمالي قيود المصروفات:</span>
+                        <b id="opExpensesCount" style="font-size: 17px; color: var(--text-title);">0</b>
+                    </div>
+                </div>
+            </div>
+
+            <div class="widget-card">
+                <div class="chart-card-header">
+                    <h3 class="chart-card-title" style="font-size: 15px;">
+                        <i class="fa-solid fa-compass" style="color: #0284c7;"></i>
+                        <span>الوصول السريع لأقسام الإدارة</span>
+                    </h3>
+                </div>
+                <div class="quick-nav-modern">
+                    <a href="daily-reports.html" target="_blank" class="quick-link-box">
+                        <i class="fa-solid fa-file-invoice-dollar" style="color: #0284c7;"></i>
+                        <span>التقارير اليومية</span>
+                    </a>
+                    <a href="expenses.html" target="_blank" class="quick-link-box">
+                        <i class="fa-solid fa-wallet" style="color: #ef4444;"></i>
+                        <span>المصروفات</span>
+                    </a>
+                    <a href="pending-payments.html" target="_blank" class="quick-link-box">
+                        <i class="fa-solid fa-clock" style="color: #f59e0b;"></i>
+                        <span>الطلبات المعلقة</span>
+                    </a>
+                    <a href="students.html" target="_blank" class="quick-link-box">
+                        <i class="fa-solid fa-users-gear" style="color: #6366f1;"></i>
+                        <span>إدارة الطلاب</span>
+                    </a>
+                    <a href="student-inquiry.html" target="_blank" class="quick-link-box">
+                        <i class="fa-solid fa-magnifying-glass-dollar" style="color: #10b981;"></i>
+                        <span>استعلام طالب</span>
+                    </a>
+                    <a href="attendance.html" target="_blank" class="quick-link-box">
+                        <i class="fa-solid fa-clipboard-user" style="color: #059669;"></i>
+                        <span>الحضور والغياب</span>
+                    </a>
+                </div>
+            </div>
+        </div>
+
+    </div>
+
+    <!-- حماية الواجهة -->
+    <script src="protect.js"></script>
+    <!-- منطق الداشبورد -->
+    <script src="dashboard.js"></script>
+</body>
+</html>
