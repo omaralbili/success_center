@@ -123,6 +123,7 @@ function doPost(e) {
             Utilities.formatDate(new Date(), "GMT+2", "yyyy-MM-dd HH:mm:ss")
           ]]);
           updated = true;
+          logExpensesAudit(ss, "تعديل مصروف", "رقم: " + rowId + " | البيان: " + (data.title || data.description || "") + " | المبلغ: " + amount);
           break;
         }
       }
@@ -143,8 +144,11 @@ function doPost(e) {
 
       for (var i = values.length - 1; i >= 1; i--) {
         if (values[i][0].toString() === rowId) {
+          var deletedTitle = values[i][2] ? values[i][2].toString() : "";
+          var deletedAmt = values[i][4] || 0;
           sheet.deleteRow(i + 1);
           deleted = true;
+          logExpensesAudit(ss, "حذف مصروف", "رقم: " + rowId + " | البيان: " + deletedTitle + " | المبلغ: " + deletedAmt);
           break;
         }
       }
@@ -221,5 +225,20 @@ function fetchAllExpenses(sheet) {
   // الترتيب من الأحدث إلى الأقدم حسب التاريخ
   records.reverse();
   return records;
+}
+
+function logExpensesAudit(ss, actionType, details) {
+  try {
+    var sheet = ss.getSheetByName("سجل التدقيق");
+    if (!sheet) {
+      sheet = ss.insertSheet("سجل التدقيق");
+      sheet.setRightToLeft(true);
+      sheet.appendRow(["التاريخ والوقت", "نوع العملية", "التفاصيل"]);
+      sheet.getRange(1, 1, 1, 3).setBackground("#0f172a").setFontColor("#ffffff").setFontWeight("bold").setHorizontalAlignment("center");
+      sheet.setFrozenRows(1);
+    }
+    var tz = ss.getSpreadsheetTimeZone() || "GMT+2";
+    sheet.appendRow([Utilities.formatDate(new Date(), tz, "yyyy-MM-dd HH:mm:ss"), actionType, details]);
+  } catch (e) {}
 }
 

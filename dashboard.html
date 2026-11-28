@@ -922,6 +922,20 @@
             </div>
         </div>
 
+        <!-- الرسم البياني الثالث: مقارنة الأرباح والإيرادات والمصروفات لآخر 6 أشهر -->
+        <div class="chart-card-box" style="margin-bottom: 22px;">
+            <div class="chart-card-header">
+                <h3 class="chart-card-title">
+                    <i class="fa-solid fa-chart-line" style="color: #0284c7;"></i>
+                    <span>مقارنة أداء السنتر الشهري (آخر 6 أشهر)</span>
+                </h3>
+                <span style="font-size: 12px; color: var(--text-muted); font-weight: 700;">الإيرادات مقابل المصروفات وصافي ربح السنتر</span>
+            </div>
+            <div class="chart-canvas-container" style="height: 260px;">
+                <canvas id="monthlyTrendChart"></canvas>
+            </div>
+        </div>
+
         <!-- جدول حسابات المعلمين -->
         <div class="table-card-box">
             <div class="chart-card-header">
@@ -954,11 +968,12 @@
                             <th>نصيب السنتر</th>
                             <th>صافي مستحق المعلم</th>
                             <th>الحالة</th>
+                            <th>كشف حساب</th>
                         </tr>
                     </thead>
                     <tbody id="teachersCalcTableBody">
                         <tr>
-                            <td colspan="8" style="padding: 35px; color: var(--text-muted); text-align: center;">
+                            <td colspan="9" style="padding: 35px; color: var(--text-muted); text-align: center;">
                                 <i class="fa-solid fa-spinner fa-spin" style="font-size: 26px; color: #6366f1; margin-bottom: 12px; display: block;"></i>
                                 جاري تحليل الحسابات...
                             </td>

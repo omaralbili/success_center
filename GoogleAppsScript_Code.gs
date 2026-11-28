@@ -167,6 +167,7 @@ function doPost(e) {
         }
       }
 
+      logCodeAudit(ss, "حذف طالب", "الطالب: " + studentName + " | المعلم: " + teacherName + " | تم الحذف: " + (deletedFromMain ? "نعم" : "لا"));
       return responseJSON({
         status: "success",
         message: "تم حذف الطالب بنجاح من الشيت المجمع ومن صفحة " + teacherSheetNameDel
@@ -222,6 +223,25 @@ function doGet(e) {
   } catch (err) {
     return responseJSON({ error: err.toString() });
   }
+}
+
+/**
+ * تسجيل العمليات الحساسة في شيت سجل التدقيق
+ */
+function logCodeAudit(ss, actionType, details) {
+  try {
+    var sheet = ss.getSheetByName("سجل التدقيق");
+    if (!sheet) {
+      sheet = ss.insertSheet("سجل التدقيق");
+      sheet.setRightToLeft(true);
+      sheet.appendRow(["التاريخ والوقت", "نوع العملية", "التفاصيل"]);
+      var hr = sheet.getRange(1, 1, 1, 3);
+      hr.setBackground("#0f172a").setFontColor("#ffffff").setFontWeight("bold").setHorizontalAlignment("center");
+      sheet.setFrozenRows(1);
+    }
+    var tz = ss.getSpreadsheetTimeZone() || "GMT+2";
+    sheet.appendRow([Utilities.formatDate(new Date(), tz, "yyyy-MM-dd HH:mm:ss"), actionType, details]);
+  } catch (e) {}
 }
 
 /**

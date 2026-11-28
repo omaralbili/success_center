@@ -27,6 +27,8 @@ let currentTotals = { totalRevenue: 0, totalCenterShare: 0, totalTeachersDues: 0
 
 let teachersChartInstance = null;
 let financialChartInstance = null;
+let monthlyTrendChartInstance = null;
+let _settingsSaveTimer = null;
 
 let teacherCustomPcts = {}; // { "اسم المعلم": 20 }
 let defaultCenterPct = 20;
@@ -233,12 +235,27 @@ function loadSavedPercentages() {
     }
 }
 
+function syncSettingsToServer() {
+    clearTimeout(_settingsSaveTimer);
+    _settingsSaveTimer = setTimeout(() => {
+        fetch(MAIN_SCRIPT_URL, {
+            method: "POST",
+            body: JSON.stringify({
+                action: "saveSettings",
+                defaultPct: defaultCenterPct,
+                teacherPcts: teacherCustomPcts
+            })
+        }).catch(err => console.warn("Settings sync failed:", err));
+    }, 600);
+}
+
 function onDefaultPctChange(val) {
     let p = parseFloat(val);
     if (isNaN(p) || p < 0) p = 0;
     if (p > 100) p = 100;
     defaultCenterPct = p;
     localStorage.setItem(STORAGE_DEFAULT_PCT, defaultCenterPct.toString());
+    syncSettingsToServer();
     showToast(`تم تحديث نسبة المكان الافتراضية إلى ${defaultCenterPct}%`, 'info');
     applyFiltersAndCalculate();
 }
@@ -269,6 +286,7 @@ function onTeacherPctChange(teacherName, val) {
     }
     teacherCustomPcts[teacherName] = p;
     localStorage.setItem(STORAGE_TEACHER_PCTS, JSON.stringify(teacherCustomPcts));
+    syncSettingsToServer();
     applyFiltersAndCalculate();
 }
 
@@ -326,13 +344,31 @@ async function refreshDashboardData(forceRefresh = false) {
             .then(d => Array.isArray(d) ? d : [])
             .catch(err => { console.warn("Teachers fetch failed:", err); return []; });
 
-        const [txs, exp, stds, pend, tchs] = await Promise.all([
+        const fetchSettingsPromise = fetch(`${MAIN_SCRIPT_URL}?action=getSettings&t=${Date.now()}`)
+            .then(r => r.json())
+            .catch(() => null);
+
+        const [txs, exp, stds, pend, tchs, settingsRes] = await Promise.all([
             fetchTxsPromise,
             fetchExpensesPromise,
             fetchStudentsPromise,
             fetchPendingPromise,
-            fetchTeachersPromise
+            fetchTeachersPromise,
+            fetchSettingsPromise
         ]);
+
+        if (settingsRes && settingsRes.status === "success") {
+            if (typeof settingsRes.defaultPct === "number" && !isNaN(settingsRes.defaultPct)) {
+                defaultCenterPct = settingsRes.defaultPct;
+                localStorage.setItem(STORAGE_DEFAULT_PCT, String(defaultCenterPct));
+                const defInput = document.getElementById("defaultCenterPct");
+                if (defInput) defInput.value = defaultCenterPct;
+            }
+            if (settingsRes.teacherPcts && typeof settingsRes.teacherPcts === "object" && Object.keys(settingsRes.teacherPcts).length > 0) {
+                teacherCustomPcts = { ...teacherCustomPcts, ...settingsRes.teacherPcts };
+                localStorage.setItem(STORAGE_TEACHER_PCTS, JSON.stringify(teacherCustomPcts));
+            }
+        }
 
         allTransactions = txs;
         allExpenses = exp;
@@ -767,6 +803,109 @@ function renderCharts(teachersRows, finTotals) {
             }
         });
     }
+
+    // 3. رسم بياني لمقارنة أداء السنتر الشهري (آخر 6 أشهر)
+    renderMonthlyTrendChart(textColor, gridColor);
+}
+
+function renderMonthlyTrendChart(textColor, gridColor) {
+    const ctx3 = document.getElementById('monthlyTrendChart');
+    if (!ctx3) return;
+    if (monthlyTrendChartInstance) monthlyTrendChartInstance.destroy();
+
+    const monthsList = [];
+    const monthNamesAr = ["يناير", "فبراير", "مارس", "أبريل", "مايو", "يونيو", "يوليو", "أغسطس", "سبتمبر", "أكتوبر", "نوفمبر", "ديسمبر"];
+    const now = new Date();
+    for (let i = 5; i >= 0; i--) {
+        const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
+        const ym = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+        monthsList.push({ ym, label: `${monthNamesAr[d.getMonth()]} ${d.getFullYear()}` });
+    }
+
+    const revByMonth = {};
+    const centerByMonth = {};
+    const expByMonth = {};
+    monthsList.forEach(m => { revByMonth[m.ym] = 0; centerByMonth[m.ym] = 0; expByMonth[m.ym] = 0; });
+
+    const selectedTeacher = (document.getElementById("teacherFilter")?.value || "").trim();
+    const selectedCategory = (document.getElementById("categoryFilter")?.value || "").trim();
+
+    allTransactions.forEach(tx => {
+        const ym = extractYearMonth(tx.date || tx['التاريخ'] || '');
+        if (!revByMonth.hasOwnProperty(ym)) return;
+        const tName = (tx.teacherName || tx['المعلم'] || '').trim();
+        const txCat = (tx.category || tx['الفئة'] || tx['المرحلة'] || '').trim();
+        if (selectedTeacher && normalizeArabic(tName) !== normalizeArabic(selectedTeacher)) return;
+        if (selectedCategory && !matchesCategoryFilter(txCat, selectedCategory)) return;
+
+        const amt = parseAmountSafe(tx.amount !== undefined ? tx.amount : tx['المبلغ']);
+        const pct = getTeacherPct(tName);
+        revByMonth[ym] += amt;
+        centerByMonth[ym] += (amt * pct) / 100;
+    });
+
+    allExpenses.forEach(exp => {
+        const ym = extractYearMonth(exp.date || exp['التاريخ'] || '');
+        if (!expByMonth.hasOwnProperty(ym)) return;
+        expByMonth[ym] += parseAmountSafe(exp.amount !== undefined ? exp.amount : exp['المبلغ']);
+    });
+
+    const labels = monthsList.map(m => m.label);
+    const revData = monthsList.map(m => Math.round(revByMonth[m.ym]));
+    const expData = monthsList.map(m => Math.round(expByMonth[m.ym]));
+    const profitData = monthsList.map(m => Math.round(centerByMonth[m.ym] - expByMonth[m.ym]));
+
+    monthlyTrendChartInstance = new Chart(ctx3, {
+        type: 'line',
+        data: {
+            labels,
+            datasets: [
+                {
+                    label: 'إجمالي التحصيل',
+                    data: revData,
+                    borderColor: '#6366f1',
+                    backgroundColor: 'rgba(99, 102, 241, 0.1)',
+                    tension: 0.35,
+                    fill: true,
+                    borderWidth: 2.5
+                },
+                {
+                    label: 'المصروفات',
+                    data: expData,
+                    borderColor: '#ef4444',
+                    backgroundColor: 'rgba(239, 68, 68, 0.06)',
+                    tension: 0.35,
+                    fill: false,
+                    borderWidth: 2.5
+                },
+                {
+                    label: 'صافي ربح السنتر',
+                    data: profitData,
+                    borderColor: '#10b981',
+                    backgroundColor: 'rgba(16, 185, 129, 0.12)',
+                    tension: 0.35,
+                    fill: true,
+                    borderWidth: 3
+                }
+            ]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: {
+                legend: { position: 'top', labels: { color: textColor, font: { family: 'Cairo', weight: '700' } } },
+                tooltip: {
+                    callbacks: {
+                        label: (c) => ` ${c.dataset.label}: ${c.raw.toLocaleString('en-US')} ج.م`
+                    }
+                }
+            },
+            scales: {
+                y: { grid: { color: gridColor }, ticks: { color: textColor, font: { family: 'Cairo' } } },
+                x: { grid: { display: false }, ticks: { color: textColor, font: { family: 'Cairo', weight: '600' } } }
+            }
+        }
+    });
 }
 
 /* ===================================================
@@ -819,7 +958,7 @@ function renderTeachersTable(rows, totals) {
     if (rows.length === 0) {
         tbody.innerHTML = `
             <tr>
-                <td colspan="8" style="padding: 30px; color: var(--text-muted);">
+                <td colspan="9" style="padding: 30px; color: var(--text-muted);">
                     <i class="fa-solid fa-folder-open" style="font-size: 28px; opacity: 0.5; margin-bottom: 8px; display: block;"></i>
                     لا توجد بيانات أو معاملات مسجلة في الفترة الزمنية المختارة.
                 </td>
@@ -876,6 +1015,12 @@ function renderTeachersTable(rows, totals) {
                     ${r.teacherDues.toLocaleString('en-US', { minimumFractionDigits: 0, maximumFractionDigits: 1 })} <small style="font-size: 11px; color: var(--text-muted);">ج.م</small>
                 </td>
                 <td>${statusBadge}</td>
+                <td>
+                    <button type="button" class="btn-modern btn-modern-ghost" style="padding: 5px 10px; min-height: 32px; font-size: 12px;" onclick="printTeacherStatement('${escapeHtml(r.teacherName)}')" title="طباعة كشف حساب / مخالصة للمعلم">
+                        <i class="fa-solid fa-print" style="color: #6366f1;"></i>
+                        <span>مخالصة</span>
+                    </button>
+                </td>
             </tr>
         `;
     });
@@ -900,10 +1045,94 @@ function renderTeachersTable(rows, totals) {
                 <td style="color: #059669; font-weight: 900; font-size: 15px;">
                     ${totals.totalTeachersDues.toLocaleString('en-US', { minimumFractionDigits: 0, maximumFractionDigits: 1 })} ج.م
                 </td>
-                <td>-</td>
+                <td colspan="2">-</td>
             </tr>
         `;
     }
+}
+
+/* ===================================================
+   طباعة كشف حساب / مخالصة رسمية لمعلم
+   =================================================== */
+function printTeacherStatement(teacherName) {
+    const row = currentCalculatedRows.find(r => r.teacherName === teacherName);
+    if (!row) return;
+
+    const periodSel = document.getElementById("periodFilter");
+    const periodLabel = periodSel ? periodSel.options[periodSel.selectedIndex].text : "الفترة المختارة";
+    const catSel = document.getElementById("categoryFilter");
+    const catLabel = (catSel && catSel.value) ? catSel.options[catSel.selectedIndex].text : "كل الفئات";
+    const printDate = new Date().toLocaleDateString("ar-EG", { year: "numeric", month: "long", day: "numeric" });
+
+    const win = window.open("", "_blank", "width=760,height=680");
+    if (!win) {
+        showToast("يرجى السماح بالنوافذ المنبثقة لطباعة المخالصة.", "warning");
+        return;
+    }
+
+    win.document.write(`<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<title>كشف حساب - أ/ ${row.teacherName}</title>
+<style>
+  body { font-family: 'Cairo', 'Segoe UI', Tahoma, sans-serif; padding: 30px; color: #0f172a; background: #fff; }
+  .box { border: 2px solid #cbd5e1; border-radius: 14px; padding: 28px; max-width: 660px; margin: auto; }
+  .head { display: flex; justify-content: space-between; align-items: center; border-bottom: 2px solid #e2e8f0; padding-bottom: 14px; margin-bottom: 20px; }
+  .head h1 { margin: 0; font-size: 22px; color: #1e3a8a; }
+  .meta { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; background: #f8fafc; padding: 14px; border-radius: 10px; margin-bottom: 20px; font-size: 14px; }
+  table { width: 100%; border-collapse: collapse; margin-bottom: 24px; }
+  th, td { border: 1px solid #cbd5e1; padding: 12px; text-align: center; font-size: 14.5px; }
+  th { background: #f1f5f9; font-weight: 800; }
+  .net { background: #ecfdf5; color: #059669; font-weight: 900; font-size: 17px; }
+  .sigs { display: flex; justify-content: space-between; margin-top: 40px; font-weight: 700; font-size: 14px; }
+  @media print { button { display: none; } }
+</style>
+</head>
+<body>
+  <div class="box">
+    <div class="head">
+      <div>
+        <h1>سنتر النجاح التعليمي</h1>
+        <div style="color:#64748b;font-size:13px;font-weight:700;">كشف حساب ومخالصة مالية للمعلم</div>
+      </div>
+      <div style="font-size:12.5px;color:#475569;">تاريخ الطباعة: ${printDate}</div>
+    </div>
+    <div class="meta">
+      <div><strong>اسم المعلم:</strong> أ/ ${row.teacherName}</div>
+      <div><strong>الفترة:</strong> ${periodLabel}</div>
+      <div><strong>الفئة الدراسية:</strong> ${catLabel}</div>
+      <div><strong>عدد الطلاب المسددين:</strong> ${row.studentsCount} طالب</div>
+    </div>
+    <table>
+      <thead>
+        <tr>
+          <th>إجمالي التحصيل</th>
+          <th>نسبة المكان (%)</th>
+          <th>نصيب السنتر</th>
+          <th>صافي مستحق المعلم</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><strong>${row.revenue.toLocaleString('en-US')} ج.م</strong></td>
+          <td>${row.pct}%</td>
+          <td>${row.centerShare.toLocaleString('en-US', { minimumFractionDigits: 0, maximumFractionDigits: 1 })} ج.م</td>
+          <td class="net">${row.teacherDues.toLocaleString('en-US', { minimumFractionDigits: 0, maximumFractionDigits: 1 })} ج.م</td>
+        </tr>
+      </tbody>
+    </table>
+    <div class="sigs">
+      <div>توقيع الإدارة: ..............................</div>
+      <div>توقيع المعلم بالاستلام: ..............................</div>
+    </div>
+    <div style="text-align:center;margin-top:24px;">
+      <button onclick="window.print()" style="padding:10px 24px;background:#4f46e5;color:#fff;border:none;border-radius:8px;font-size:14px;font-weight:700;cursor:pointer;">طباعة الكشف</button>
+    </div>
+  </div>
+</body>
+</html>`);
+    win.document.close();
 }
 
 /* ===================================================

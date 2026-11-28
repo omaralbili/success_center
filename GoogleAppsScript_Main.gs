@@ -386,6 +386,7 @@ function doPost(e) {
       }
 
       pendingSheet.deleteRow(foundRow);
+      logAuditAction(ss, "تأكيد طلب دفع", "الطالب: " + sName + " | المعلمون: " + fallbackTeacher + " | المبلغ: " + totAmt + " | مسجل: " + recordedCount);
 
       let confirmMsg = recordedCount > 0
         ? "تم تأكيد طلب الدفع بنجاح وترحيله إلى سجلات التحصيل (" + recordedCount + " معاملات)."
@@ -539,6 +540,7 @@ function doPost(e) {
         ss.deleteSheet(personalSheet);
       }
 
+      logAuditAction(ss, "حذف معلم", "تم حذف المعلم: " + teacherName + " وكافة معاملاته وصفحته");
       return createResponse({ status: "success", message: "تم حذف المعلم وكل بياناته بنجاح." });
     }
 
@@ -626,6 +628,7 @@ function doPost(e) {
       }
 
       if (deletedFromTrans || deletedFromTeacher) {
+        logAuditAction(ss, "حذف دفعة تحصيل", "الطالب: " + studentName + " | المعلم: " + teacherName + " | المبلغ: " + (isNaN(targetAmt) ? "-" : targetAmt) + " | التاريخ: " + (dateStr || "-"));
         return createResponse({
           status: "success",
           message: "تم حذف معاملة التحصيل بنجاح من الشيت العام ومن صفحة المعلم.",
@@ -638,6 +641,20 @@ function doPost(e) {
           message: "لم يتم العثور على سجل مطابق تماماً للحذف، يرجى تحديث البيانات."
         });
       }
+    }
+
+    // ---------------------------------------------------------
+    // 7. حفظ إعدادات ونسب السنتر للمعلمين (مزامنة عبر الأجهزة)
+    // ---------------------------------------------------------
+    if (action === "saveSettings") {
+      let settingsSheet = getOrCreateSettingsSheet(ss);
+      let defaultPctVal = (data.defaultPct !== undefined && data.defaultPct !== null) ? Number(data.defaultPct) : 20;
+      let teacherPctsObj = (data.teacherPcts && typeof data.teacherPcts === "object") ? data.teacherPcts : {};
+
+      saveSettingKey(settingsSheet, "defaultCenterPct", String(defaultPctVal));
+      saveSettingKey(settingsSheet, "teacherCustomPcts", JSON.stringify(teacherPctsObj));
+
+      return createResponse({ status: "success", message: "تم حفظ الإعدادات والنسب في الشيت بنجاح." });
     }
 
     return createResponse({ status: "error", message: "إجراء غير معروف: " + action });
@@ -747,6 +764,29 @@ function doGet(e) {
       }
 
       return createResponse({ status: "success", transactions: transactions, totalCount: transactions.length });
+    }
+
+    if (action === "getSettings") {
+      let settingsSheet = ss.getSheetByName("Settings");
+      if (!settingsSheet || settingsSheet.getLastRow() <= 1) {
+        return createResponse({ status: "success", defaultPct: 20, teacherPcts: {} });
+      }
+      let sVals = settingsSheet.getRange(2, 1, settingsSheet.getLastRow() - 1, 2).getValues();
+      let defaultPctOut = 20;
+      let teacherPctsOut = {};
+      for (let s = 0; s < sVals.length; s++) {
+        let k = (sVals[s][0] || "").toString().trim();
+        let v = (sVals[s][1] !== undefined && sVals[s][1] !== null) ? sVals[s][1].toString().trim() : "";
+        if (k === "defaultCenterPct" && v !== "" && !isNaN(Number(v))) {
+          defaultPctOut = Number(v);
+        } else if (k === "teacherCustomPcts" && v) {
+          try {
+            let parsed = JSON.parse(v);
+            if (parsed && typeof parsed === "object") teacherPctsOut = parsed;
+          } catch (pe) {}
+        }
+      }
+      return createResponse({ status: "success", defaultPct: defaultPctOut, teacherPcts: teacherPctsOut });
     }
 
     let sheet = ss.getSheetByName("Teachers");
@@ -1221,4 +1261,47 @@ function sortAllSheetsManual() {
   }
 
   ss.toast("تم ترتيب جميع تبويبات الشيت بنجاح حسب الفئات والصفوف.", "تم الترتيب ✅", 4);
+}
+
+// =========================================================
+// دوال الإعدادات وسجل التدقيق (Settings & Audit Log)
+// =========================================================
+function getOrCreateSettingsSheet(ss) {
+  var sheet = ss.getSheetByName("Settings");
+  if (!sheet) {
+    sheet = ss.insertSheet("Settings");
+    sheet.setRightToLeft(true);
+    sheet.appendRow(["المفتاح", "القيمة"]);
+    formatHeaderRow(sheet, 2, "#4f46e5");
+  }
+  return sheet;
+}
+
+function saveSettingKey(sheet, key, value) {
+  var lastRow = sheet.getLastRow();
+  if (lastRow > 1) {
+    var vals = sheet.getRange(2, 1, lastRow - 1, 2).getValues();
+    for (var i = 0; i < vals.length; i++) {
+      if ((vals[i][0] || "").toString().trim() === key) {
+        sheet.getRange(i + 2, 2).setValue(value);
+        return;
+      }
+    }
+  }
+  sheet.appendRow([key, value]);
+}
+
+function logAuditAction(ss, actionType, details) {
+  try {
+    var sheet = ss.getSheetByName("سجل التدقيق");
+    if (!sheet) {
+      sheet = ss.insertSheet("سجل التدقيق");
+      sheet.setRightToLeft(true);
+      sheet.appendRow(["التاريخ والوقت", "نوع العملية", "التفاصيل"]);
+      formatHeaderRow(sheet, 3, "#0f172a");
+    }
+    var tz = ss.getSpreadsheetTimeZone() || "GMT+2";
+    var nowStr = Utilities.formatDate(new Date(), tz, "yyyy-MM-dd HH:mm:ss");
+    sheet.appendRow([nowStr, actionType, details]);
+  } catch (e) {}
 }
