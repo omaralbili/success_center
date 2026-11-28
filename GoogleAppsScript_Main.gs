@@ -1,9 +1,9 @@
 /**
  * ==============================================================================
- * كود Google Apps Script الأساسي والمصحح بنسبة 100% — نظام التحصيل والمعلمين
- * إصدار خالي من الأخطاء ومحسن للأداء والأمان والتعامل مع حالات الضغط العالي
+ * Google Apps Script نظام التحصيل والمعلمين
  * ==============================================================================
  */
+/* global SpreadsheetApp, DriveApp, Utilities, LockService, ContentService, PropertiesService */
 
 // المعرف الخاص بمجلد حفظ إيصالات الدفع على Google Drive
 var FOLDER_ID = "1lgmAFHgA3CcCjsHizYNAn3WgfTJXsKac";
@@ -32,8 +32,8 @@ var GRADE_ORDERS = {
 // دالة doPost — معالجة جميع طلبات الكتابة (POST)
 // =========================================================
 function doPost(e) {
-  var lock = LockService.getScriptLock();
-  var hasLock = false;
+  let lock = LockService.getScriptLock();
+  let hasLock = false;
   
   try {
     hasLock = lock.tryLock(20000);
@@ -48,26 +48,26 @@ function doPost(e) {
       return createResponse({ status: "error", message: "لا توجد بيانات مرسلة في الطلب." });
     }
 
-    var data;
+    let data;
     try {
       data = JSON.parse(e.postData.contents);
     } catch (parseErr) {
       return createResponse({ status: "error", message: "تنسيق البيانات المرسلة غير صالح (Invalid JSON)." });
     }
 
-    var action = data.action;
-    var ss = SpreadsheetApp.getActiveSpreadsheet();
+    let action = data.action;
+    let ss = SpreadsheetApp.getActiveSpreadsheet();
 
     // ---------------------------------------------------------
     // 1. إضافة معلم جديد وإنشاء صفحته الخاصة
     // ---------------------------------------------------------
     if (action === "addTeacher") {
-      var teacherName = (data.teacherName || "").toString().trim();
+      let teacherName = (data.teacherName || "").toString().trim();
       if (!teacherName) {
         return createResponse({ status: "error", message: "اسم المعلم مطلوب." });
       }
 
-      var teacherSheet = ss.getSheetByName("Teachers");
+      let teacherSheet = ss.getSheetByName("Teachers");
       if (!teacherSheet) {
         teacherSheet = ss.insertSheet("Teachers");
         teacherSheet.setRightToLeft(true);
@@ -75,11 +75,10 @@ function doPost(e) {
         formatHeaderRow(teacherSheet, 1);
       }
 
-      // التحقق من عدم وجود المعلم مسبقاً لمنع التكرار
-      var existingTeachers = [];
+      let existingTeachers = [];
       if (teacherSheet.getLastRow() > 1) {
-        var tVals = teacherSheet.getRange(2, 1, teacherSheet.getLastRow() - 1, 1).getValues();
-        for (var t = 0; t < tVals.length; t++) {
+        let tVals = teacherSheet.getRange(2, 1, teacherSheet.getLastRow() - 1, 1).getValues();
+        for (let t = 0; t < tVals.length; t++) {
           if (tVals[t][0]) existingTeachers.push(tVals[t][0].toString().trim());
         }
       }
@@ -89,8 +88,7 @@ function doPost(e) {
         formatSheetCells(teacherSheet);
       }
 
-      // إنشاء الشيت الفردي للمعلم إذا لم يكن موجوداً
-      var personalSheet = ss.getSheetByName(teacherName);
+      let personalSheet = ss.getSheetByName(teacherName);
       if (!personalSheet) {
         personalSheet = ss.insertSheet(teacherName);
         personalSheet.setRightToLeft(true);
@@ -105,19 +103,18 @@ function doPost(e) {
     // 2. إضافة تحصيل فردي ورفع الإيصال
     // ---------------------------------------------------------
     if (action === "addTransaction") {
-      var studentName = (data.studentName || "").toString().trim();
-      var teacherName = (data.teacherName || "").toString().trim();
-      var category    = (data.category || "").toString().trim();
-      var grade       = (data.grade || "").toString().trim();
-      var amount      = (data.amount !== undefined ? data.amount : "0").toString().trim();
-      var date        = (data.date || new Date().toLocaleString('ar-EG')).toString().trim();
+      let studentName = (data.studentName || "").toString().trim();
+      let teacherName = (data.teacherName || "").toString().trim();
+      let category    = (data.category || "").toString().trim();
+      let grade       = (data.grade || "").toString().trim();
+      let amount      = (data.amount !== undefined ? data.amount : "0").toString().trim();
+      let date        = (data.date || new Date().toLocaleString('ar-EG')).toString().trim();
 
       if (!studentName || !teacherName) {
         return createResponse({ status: "error", message: "بيانات الطالب والمعلم مطلوبة." });
       }
 
-      // فحص منع التكرار لنفس الطالب والمدرس في نفس الشهر
-      var dupCheck = checkExistingPayment(ss, studentName, teacherName, date);
+      let dupCheck = checkExistingPayment(ss, studentName, teacherName, date);
       if (dupCheck.isDuplicate) {
         return createResponse({
           status: "duplicate",
@@ -125,17 +122,16 @@ function doPost(e) {
         });
       }
 
-      // رفع الملف بأمان دون إيقاف العملية في حال فشل التخزين
-      var fileUrl = uploadTempReceiptSafely(data.fileBase64, data.mimeType, data.fileName, studentName);
+      let fileUrl = uploadTempReceiptSafely(data.fileBase64, data.mimeType, data.fileName, studentName);
 
-      // شيت المعاملات العام
-      var transSheet = getOrCreateTransactionsSheet(ss);
+      // شيت المعاملات العام + ترتيب تلقائي
+      let transSheet = getOrCreateTransactionsSheet(ss);
       transSheet.appendRow([date, studentName, teacherName, category, grade, amount, fileUrl]);
       sortSheetData(transSheet, 4, 5);
       formatSheetCells(transSheet);
 
-      // شيت المعلم الفردي
-      var tSheet = getOrCreateTeacherSheet(ss, teacherName);
+      // شيت المعلم الفردي + ترتيب تلقائي
+      let tSheet = getOrCreateTeacherSheet(ss, teacherName);
       tSheet.appendRow([date, studentName, category, grade, amount, fileUrl]);
       sortSheetData(tSheet, 3, 4);
       formatSheetCells(tSheet);
@@ -147,24 +143,23 @@ function doPost(e) {
     // 3. إضافة تحصيل مجمع لعدة معلمين (Bulk Transactions)
     // ---------------------------------------------------------
     if (action === "addTransactionsBulk") {
-      var transactions = Array.isArray(data.transactions) ? data.transactions : [];
+      let transactions = Array.isArray(data.transactions) ? data.transactions : [];
       if (transactions.length === 0) {
         return createResponse({ status: "error", message: "لا توجد معاملات مرسلة لتسجيلها." });
       }
 
-      // فحص ومنع التكرار لكل معاملة مع المعلم في نفس الشهر
-      var allowedTransactions = [];
-      var skippedDuplicates = [];
+      let allowedTransactions = [];
+      let skippedDuplicates = [];
 
-      for (var b = 0; b < transactions.length; b++) {
-        var bTx = transactions[b];
+      for (let b = 0; b < transactions.length; b++) {
+        let bTx = transactions[b];
         if (!bTx) continue;
-        var bStudent = (bTx.studentName || "").toString().trim();
-        var bTeacher = (bTx.teacherName || "").toString().trim();
-        var bDate    = (bTx.date || new Date().toLocaleString('ar-EG')).toString().trim();
+        let bStudent = (bTx.studentName || "").toString().trim();
+        let bTeacher = (bTx.teacherName || "").toString().trim();
+        let bDate    = (bTx.date || new Date().toLocaleString('ar-EG')).toString().trim();
 
         if (bStudent && bTeacher) {
-          var bDup = checkExistingPayment(ss, bStudent, bTeacher, bDate);
+          let bDup = checkExistingPayment(ss, bStudent, bTeacher, bDate);
           if (bDup.isDuplicate) {
             skippedDuplicates.push("المعلم: " + bTeacher + " (مدفوع مسبقاً لشهر " + bDup.month + ")");
             continue;
@@ -180,8 +175,8 @@ function doPost(e) {
         });
       }
 
-      var defaultStudent = (allowedTransactions[0] && allowedTransactions[0].studentName) ? allowedTransactions[0].studentName : "Bulk";
-      var fileUrl = (data.fileUrl && data.fileUrl.toString().trim()) ? data.fileUrl.toString().trim() : "";
+      let defaultStudent = (allowedTransactions[0] && allowedTransactions[0].studentName) ? allowedTransactions[0].studentName : "Bulk";
+      let fileUrl = (data.fileUrl && data.fileUrl.toString().trim()) ? data.fileUrl.toString().trim() : "";
       if (!fileUrl && data.fileBase64) {
         fileUrl = uploadReceiptSafely(data.fileBase64, data.mimeType, data.fileName, defaultStudent);
       }
@@ -189,20 +184,20 @@ function doPost(e) {
         fileUrl = "لا يوجد إيصال";
       }
 
-      var transSheet = getOrCreateTransactionsSheet(ss);
-      var newTransRows = [];
-      var teacherRowsMap = {};
+      let transSheet = getOrCreateTransactionsSheet(ss);
+      let newTransRows = [];
+      let teacherRowsMap = {};
 
-      for (var i = 0; i < allowedTransactions.length; i++) {
-        var tx = allowedTransactions[i];
+      for (let i = 0; i < allowedTransactions.length; i++) {
+        let tx = allowedTransactions[i];
         if (!tx) continue;
 
-        var sName = (tx.studentName || "").toString().trim();
-        var tName = (tx.teacherName || "").toString().trim();
-        var cat   = (tx.category || "").toString().trim();
-        var grd   = (tx.grade || "").toString().trim();
-        var amt   = (tx.amount !== undefined ? tx.amount : "0").toString().trim();
-        var dt    = (tx.date || new Date().toLocaleString('ar-EG')).toString().trim();
+        let sName = (tx.studentName || "").toString().trim();
+        let tName = (tx.teacherName || "").toString().trim();
+        let cat   = (tx.category || "").toString().trim();
+        let grd   = (tx.grade || "").toString().trim();
+        let amt   = (tx.amount !== undefined ? tx.amount : "0").toString().trim();
+        let dt    = (tx.date || new Date().toLocaleString('ar-EG')).toString().trim();
 
         if (!sName || !tName) continue;
 
@@ -212,22 +207,24 @@ function doPost(e) {
         teacherRowsMap[tName].push([dt, sName, cat, grd, amt, fileUrl]);
       }
 
-      // كتابة دفعية فائقة السرعة للشيت العام (Single Batch Write)
+      // كتابة دفعية للشيت العام + ترتيب تلقائي
       if (newTransRows.length > 0) {
-        var startRow = transSheet.getLastRow() + 1;
+        let startRow = transSheet.getLastRow() + 1;
         transSheet.getRange(startRow, 1, newTransRows.length, 7).setValues(newTransRows);
+        sortSheetData(transSheet, 4, 5);
         formatSheetCells(transSheet);
       }
 
-      // كتابة دفعية فائقة السرعة لكل شيت معلم
-      for (var tKey in teacherRowsMap) {
-        var tSheet = getOrCreateTeacherSheet(ss, tKey);
-        var tStartRow = tSheet.getLastRow() + 1;
+      // كتابة دفعية لكل شيت معلم + ترتيب تلقائي
+      for (let tKey in teacherRowsMap) {
+        let tSheet = getOrCreateTeacherSheet(ss, tKey);
+        let tStartRow = tSheet.getLastRow() + 1;
         tSheet.getRange(tStartRow, 1, teacherRowsMap[tKey].length, 6).setValues(teacherRowsMap[tKey]);
+        sortSheetData(tSheet, 3, 4);
         formatSheetCells(tSheet);
       }
 
-      var successMsg = "تم حفظ التحصيلات بنجاح (" + allowedTransactions.length + " معلمين)";
+      let successMsg = "تم حفظ التحصيلات بنجاح (" + allowedTransactions.length + " معلمين)";
       if (skippedDuplicates.length > 0) {
         successMsg += "\n(تم تخطي " + skippedDuplicates.length + " معلمين لوجود دفع مسبق في نفس الشهر).";
       }
@@ -245,26 +242,24 @@ function doPost(e) {
     // 3.ب. إضافة طلب دفع إلى العمليات المعلقة (Pending Transactions)
     // ---------------------------------------------------------
     if (action === "addPendingTransaction") {
-      var studentName = (data.studentName || "").toString().trim();
-      var teachersStr = (data.teachers || "").toString().trim();
-      var category    = (data.category || "").toString().trim();
-      var grade       = (data.grade || "").toString().trim();
-      var totalAmount = (data.totalAmount !== undefined ? data.totalAmount : "0").toString().trim();
-      var dateStr     = (data.date || new Date().toLocaleString('ar-EG')).toString().trim();
-      var items       = data.items || [];
+      let studentName = (data.studentName || "").toString().trim();
+      let teachersStr = (data.teachers || "").toString().trim();
+      let category    = (data.category || "").toString().trim();
+      let grade       = (data.grade || "").toString().trim();
+      let totalAmount = (data.totalAmount !== undefined ? data.totalAmount : "0").toString().trim();
+      let dateStr     = (data.date || new Date().toLocaleString('ar-EG')).toString().trim();
+      let items       = data.items || [];
 
       if (!studentName) {
         return createResponse({ status: "error", message: "اسم الطالب مطلوب لتقديم الطلب." });
       }
 
-      // حفظ صورة الإيصال في الدرايف بشكل آمن
-      var fileUrl = uploadReceiptSafely(data.fileBase64, data.mimeType, data.fileName, studentName);
+      let fileUrl = uploadReceiptSafely(data.fileBase64, data.mimeType, data.fileName, studentName);
 
-      var pendingSheet = getOrCreatePendingSheet(ss);
-      var reqId = "REQ_" + new Date().getTime() + "_" + Math.floor(Math.random() * 1000);
-      var itemsJson = JSON.stringify(items);
+      let pendingSheet = getOrCreatePendingSheet(ss);
+      let reqId = "REQ_" + new Date().getTime() + "_" + Math.floor(Math.random() * 1000);
+      let itemsJson = JSON.stringify(items);
 
-      // الأعمدة: [معرف الطلب, التاريخ, اسم الطالب, المعلم/المعلمين, الفئة, الصف, المبلغ, رابط الإيصال, الحالة, تفاصيل المعاملات]
       pendingSheet.appendRow([
         reqId,
         dateStr,
@@ -277,6 +272,7 @@ function doPost(e) {
         "معلق",
         itemsJson
       ]);
+      sortSheetData(pendingSheet, 5, 6);
       formatSheetCells(pendingSheet);
 
       return createResponse({
@@ -291,22 +287,22 @@ function doPost(e) {
     // 3.ج. تأكيد طلب دفع معلق (نقل للتحصيل الفعلي وتحديث الحالة لمؤكد)
     // ---------------------------------------------------------
     if (action === "confirmPendingTransaction") {
-      var requestId = (data.requestId || "").toString().trim();
+      let requestId = (data.requestId || "").toString().trim();
       if (!requestId) {
         return createResponse({ status: "error", message: "معرف الطلب مطلوب للتأكيد." });
       }
 
-      var pendingSheet = getOrCreatePendingSheet(ss);
+      let pendingSheet = getOrCreatePendingSheet(ss);
       if (pendingSheet.getLastRow() <= 1) {
         return createResponse({ status: "error", message: "لا توجد طلبات معلقة." });
       }
 
-      var pRange = pendingSheet.getRange(2, 1, pendingSheet.getLastRow() - 1, pendingSheet.getLastColumn());
-      var pValues = pRange.getValues();
-      var foundRow = -1;
-      var targetData = null;
+      let pRange = pendingSheet.getRange(2, 1, pendingSheet.getLastRow() - 1, pendingSheet.getLastColumn());
+      let pValues = pRange.getValues();
+      let foundRow = -1;
+      let targetData = null;
 
-      for (var r = 0; r < pValues.length; r++) {
+      for (let r = 0; r < pValues.length; r++) {
         if ((pValues[r][0] || "").toString().trim() === requestId) {
           foundRow = r + 2;
           targetData = pValues[r];
@@ -318,21 +314,21 @@ function doPost(e) {
         return createResponse({ status: "error", message: "لم يتم العثور على طلب الدفع المعلق." });
       }
 
-      var currentStatus = (targetData[8] || "").toString().trim();
+      let currentStatus = (targetData[8] || "").toString().trim();
       if (currentStatus === "مؤكد") {
         return createResponse({ status: "warning", message: "هذا الطلب تم تأكيده بالفعل مسبقاً." });
       }
 
-      var reqDate         = targetData[1];
-      var sName           = targetData[2];
-      var fallbackTeacher = targetData[3];
-      var cat             = targetData[4];
-      var grd             = targetData[5];
-      var totAmt          = targetData[6];
-      var fileUrl         = targetData[7];
-      var itemsJson       = targetData[9];
+      let reqDate         = targetData[1];
+      let sName           = targetData[2];
+      let fallbackTeacher = targetData[3];
+      let cat             = targetData[4];
+      let grd             = targetData[5];
+      let totAmt          = targetData[6];
+      let fileUrl         = targetData[7];
+      let itemsJson       = targetData[9];
 
-      var items = [];
+      let items = [];
       try {
         if (itemsJson) items = JSON.parse(itemsJson);
       } catch(e) {}
@@ -348,55 +344,50 @@ function doPost(e) {
         }];
       }
 
-      // تسجيل المعاملات في Transactions وشيتات المعلمين (مع تخطي المكرر في نفس الشهر)
-      var transSheet = getOrCreateTransactionsSheet(ss);
-      var touchedTeacherSheets = {};
-      var recordedCount = 0;
-      var skippedCount = 0;
+      let transSheet = getOrCreateTransactionsSheet(ss);
+      let touchedTeacherSheets = {};
+      let recordedCount = 0;
+      let skippedCount = 0;
 
-      for (var k = 0; k < items.length; k++) {
-        var itm = items[k];
+      for (let k = 0; k < items.length; k++) {
+        let itm = items[k];
         if (!itm) continue;
-        var itemStudent = (itm.studentName || sName || "").toString().trim();
-        var itemTeacher = (itm.teacherName || fallbackTeacher || "").toString().trim();
-        var itemCat     = (itm.category || cat || "").toString().trim();
-        var itemGrd     = (itm.grade || grd || "").toString().trim();
-        var itemAmt     = (itm.amount !== undefined ? itm.amount : totAmt).toString().trim();
-        var itemDt      = (itm.date || reqDate || new Date().toLocaleString('ar-EG')).toString().trim();
+        let itemStudent = (itm.studentName || sName || "").toString().trim();
+        let itemTeacher = (itm.teacherName || fallbackTeacher || "").toString().trim();
+        let itemCat     = (itm.category || cat || "").toString().trim();
+        let itemGrd     = (itm.grade || grd || "").toString().trim();
+        let itemAmt     = (itm.amount !== undefined ? itm.amount : totAmt).toString().trim();
+        let itemDt      = (itm.date || reqDate || new Date().toLocaleString('ar-EG')).toString().trim();
 
         if (!itemStudent || !itemTeacher) continue;
 
-        // فحص التكرار لنفس المعلم في نفس الشهر
-        var kDup = checkExistingPayment(ss, itemStudent, itemTeacher, itemDt);
+        let kDup = checkExistingPayment(ss, itemStudent, itemTeacher, itemDt);
         if (kDup.isDuplicate) {
           skippedCount++;
           continue;
         }
 
-        // إضافة في شيت Transactions العام
         transSheet.appendRow([itemDt, itemStudent, itemTeacher, itemCat, itemGrd, itemAmt, fileUrl]);
 
-        // إضافة في شيت المعلم الفردي
-        var tSheet = touchedTeacherSheets[itemTeacher] || getOrCreateTeacherSheet(ss, itemTeacher);
+        let tSheet = touchedTeacherSheets[itemTeacher] || getOrCreateTeacherSheet(ss, itemTeacher);
         touchedTeacherSheets[itemTeacher] = tSheet;
         tSheet.appendRow([itemDt, itemStudent, itemCat, itemGrd, itemAmt, fileUrl]);
         recordedCount++;
       }
 
-      // إعادة الترتيب وتنسيق الخلايا
+      // إعادة الترتيب وتنسيق الخلايا تلقائياً
       sortSheetData(transSheet, 4, 5);
       formatSheetCells(transSheet);
-      for (var tKey in touchedTeacherSheets) {
+      for (let tKey in touchedTeacherSheets) {
         if (touchedTeacherSheets.hasOwnProperty(tKey)) {
           sortSheetData(touchedTeacherSheets[tKey], 3, 4);
           formatSheetCells(touchedTeacherSheets[tKey]);
         }
       }
 
-      // مسح الطلب من شيت العمليات المعلقة بعد معالجته
       pendingSheet.deleteRow(foundRow);
 
-      var confirmMsg = recordedCount > 0
+      let confirmMsg = recordedCount > 0
         ? "تم تأكيد طلب الدفع بنجاح وترحيله إلى سجلات التحصيل (" + recordedCount + " معاملات)."
         : "تم فحص الطلب: المعاملات مسجلة مسبقاً في هذا الشهر وتم منع التكرار.";
       if (skippedCount > 0 && recordedCount > 0) {
@@ -415,22 +406,22 @@ function doPost(e) {
     // 3.د. رفض طلب دفع معلق
     // ---------------------------------------------------------
     if (action === "rejectPendingTransaction") {
-      var requestId = (data.requestId || "").toString().trim();
-      var reason    = (data.reason || "رفض من قبل الإدارة").toString().trim();
+      let requestId = (data.requestId || "").toString().trim();
+      let reason    = (data.reason || "رفض من قبل الإدارة").toString().trim();
       if (!requestId) {
         return createResponse({ status: "error", message: "معرف الطلب مطلوب للرفض." });
       }
 
-      var pendingSheet = getOrCreatePendingSheet(ss);
+      let pendingSheet = getOrCreatePendingSheet(ss);
       if (pendingSheet.getLastRow() <= 1) {
         return createResponse({ status: "error", message: "لا توجد طلبات معلقة." });
       }
 
-      var pRange = pendingSheet.getRange(2, 1, pendingSheet.getLastRow() - 1, pendingSheet.getLastColumn());
-      var pValues = pRange.getValues();
-      var foundRow = -1;
+      let pRange = pendingSheet.getRange(2, 1, pendingSheet.getLastRow() - 1, pendingSheet.getLastColumn());
+      let pValues = pRange.getValues();
+      let foundRow = -1;
 
-      for (var r = 0; r < pValues.length; r++) {
+      for (let r = 0; r < pValues.length; r++) {
         if ((pValues[r][0] || "").toString().trim() === requestId) {
           foundRow = r + 2;
           break;
@@ -441,9 +432,8 @@ function doPost(e) {
         return createResponse({ status: "error", message: "لم يتم العثور على طلب الدفع المعلق." });
       }
 
-      var pFileUrl = (pValues[r][7] || "").toString().trim();
+      let pFileUrl = (pValues[foundRow - 2][7] || "").toString().trim();
       deleteReceiptFileSafely(pFileUrl);
-      // مسح الطلب المرفوض من شيت العمليات المعلقة
       pendingSheet.deleteRow(foundRow);
 
       return createResponse({
@@ -456,28 +446,28 @@ function doPost(e) {
     // 4. تصفية حساب معلم (تصفير مبالغ فرقة معينة)
     // ---------------------------------------------------------
     if (action === "clearDues") {
-      var teacherName = (data.teacherName || "").toString().trim();
-      var category    = (data.category || "").toString().trim();
-      var grade       = (data.grade || "").toString().trim();
+      let teacherName = (data.teacherName || "").toString().trim();
+      let category    = (data.category || "").toString().trim();
+      let grade       = (data.grade || "").toString().trim();
 
       if (!teacherName || !category || !grade) {
         return createResponse({ status: "error", message: "يجب تحديد المعلم والفئة والصف لإتمام التصفية." });
       }
 
-      var clearedCount = 0;
-      var transSheet = ss.getSheetByName("Transactions");
+      let clearedCount = 0;
+      let transSheet = ss.getSheetByName("Transactions");
       if (transSheet && transSheet.getLastRow() > 1) {
-        var tRange = transSheet.getRange(2, 1, transSheet.getLastRow() - 1, transSheet.getLastColumn());
-        var tData = tRange.getValues();
-        var changedTrans = false;
+        let tRange = transSheet.getRange(2, 1, transSheet.getLastRow() - 1, transSheet.getLastColumn());
+        let tData = tRange.getValues();
+        let changedTrans = false;
 
-        for (var i = 0; i < tData.length; i++) {
-          var rowTeacher  = (tData[i][2] || "").toString().trim();
-          var rowCategory = (tData[i][3] || "").toString().trim();
-          var rowGrade    = (tData[i][4] || "").toString().trim();
+        for (let i = 0; i < tData.length; i++) {
+          let rowTeacher  = (tData[i][2] || "").toString().trim();
+          let rowCategory = (tData[i][3] || "").toString().trim();
+          let rowGrade    = (tData[i][4] || "").toString().trim();
 
           if (rowTeacher === teacherName && rowCategory === category && rowGrade === grade) {
-            tData[i][5] = 0; // تصفير المبلغ
+            tData[i][5] = 0;
             clearedCount++;
             changedTrans = true;
           }
@@ -488,18 +478,18 @@ function doPost(e) {
         }
       }
 
-      var teacherPersonalSheet = ss.getSheetByName(teacherName);
+      let teacherPersonalSheet = ss.getSheetByName(teacherName);
       if (teacherPersonalSheet && teacherPersonalSheet.getLastRow() > 1) {
-        var pRange = teacherPersonalSheet.getRange(2, 1, teacherPersonalSheet.getLastRow() - 1, teacherPersonalSheet.getLastColumn());
-        var pData = pRange.getValues();
-        var changedPersonal = false;
+        let pRange = teacherPersonalSheet.getRange(2, 1, teacherPersonalSheet.getLastRow() - 1, teacherPersonalSheet.getLastColumn());
+        let pData = pRange.getValues();
+        let changedPersonal = false;
 
-        for (var j = 0; j < pData.length; j++) {
-          var pCategory = (pData[j][2] || "").toString().trim();
-          var pGrade    = (pData[j][3] || "").toString().trim();
+        for (let j = 0; j < pData.length; j++) {
+          let pCategory = (pData[j][2] || "").toString().trim();
+          let pGrade    = (pData[j][3] || "").toString().trim();
 
           if (pCategory === category && pGrade === grade) {
-            pData[j][4] = 0; // تصفير المبلغ في شيت المعلم الفردي
+            pData[j][4] = 0;
             changedPersonal = true;
           }
         }
@@ -519,32 +509,32 @@ function doPost(e) {
     // 5. حذف المعلم نهائياً
     // ---------------------------------------------------------
     if (action === "deleteTeacher") {
-      var teacherName = (data.teacherName || "").toString().trim();
+      let teacherName = (data.teacherName || "").toString().trim();
       if (!teacherName) {
         return createResponse({ status: "error", message: "اسم المعلم مطلوب لإتمام الحذف." });
       }
 
-      var teacherListSheet = ss.getSheetByName("Teachers");
+      let teacherListSheet = ss.getSheetByName("Teachers");
       if (teacherListSheet && teacherListSheet.getLastRow() > 1) {
-        var tListData = teacherListSheet.getRange(1, 1, teacherListSheet.getLastRow(), 1).getValues();
-        for (var i = tListData.length - 1; i >= 1; i--) {
+        let tListData = teacherListSheet.getRange(1, 1, teacherListSheet.getLastRow(), 1).getValues();
+        for (let i = tListData.length - 1; i >= 1; i--) {
           if ((tListData[i][0] || "").toString().trim() === teacherName) {
             teacherListSheet.deleteRow(i + 1);
           }
         }
       }
 
-      var transSheet = ss.getSheetByName("Transactions");
+      let transSheet = ss.getSheetByName("Transactions");
       if (transSheet && transSheet.getLastRow() > 1) {
-        var transData = transSheet.getRange(1, 1, transSheet.getLastRow(), transSheet.getLastColumn()).getValues();
-        for (var j = transData.length - 1; j >= 1; j--) {
+        let transData = transSheet.getRange(1, 1, transSheet.getLastRow(), transSheet.getLastColumn()).getValues();
+        for (let j = transData.length - 1; j >= 1; j--) {
           if ((transData[j][2] || "").toString().trim() === teacherName) {
             transSheet.deleteRow(j + 1);
           }
         }
       }
 
-      var personalSheet = ss.getSheetByName(teacherName);
+      let personalSheet = ss.getSheetByName(teacherName);
       if (personalSheet) {
         ss.deleteSheet(personalSheet);
       }
@@ -556,43 +546,42 @@ function doPost(e) {
     // 6. حذف دفعة تحصيل محددة (معكوسة في Transactions وشيت المدرس)
     // ---------------------------------------------------------
     if (action === "deleteTransaction") {
-      var studentName = (data.studentName || "").toString().trim();
-      var teacherName = (data.teacherName || "").toString().trim();
-      var category    = (data.category || "").toString().trim();
-      var grade       = (data.grade || "").toString().trim();
-      var dateStr     = (data.date || "").toString().trim();
-      var targetAmt   = parseFloat(data.amount);
+      let studentName = (data.studentName || "").toString().trim();
+      let teacherName = (data.teacherName || "").toString().trim();
+      let category    = (data.category || "").toString().trim();
+      let grade       = (data.grade || "").toString().trim();
+      let dateStr     = (data.date || "").toString().trim();
+      let targetAmt   = parseFloat(data.amount);
 
       if (!studentName || !teacherName) {
         return createResponse({ status: "error", message: "بيانات الطالب والمعلم مطلوبة لإتمام الحذف." });
       }
 
-      var normStudent = normalizeArabic(studentName);
-      var normTeacher = normalizeArabic(teacherName);
+      let normStudent = normalizeArabic(studentName);
+      let normTeacher = normalizeArabic(teacherName);
 
-      var deletedFromTrans = false;
-      var deletedFromTeacher = false;
+      let deletedFromTrans = false;
+      let deletedFromTeacher = false;
 
-      // أ) الحذف من شيت Transactions العام (من الأسفل للأعلى، حذف نسخة واحدة فقط)
-      var transSheet = ss.getSheetByName("Transactions");
+      let transSheet = ss.getSheetByName("Transactions");
       if (transSheet && transSheet.getLastRow() > 1) {
-        var transRange = transSheet.getRange(1, 1, transSheet.getLastRow(), transSheet.getLastColumn());
-        var transValues = transRange.getValues();
+        let transRange = transSheet.getRange(1, 1, transSheet.getLastRow(), transSheet.getLastColumn());
+        let transValues = transRange.getValues();
 
-        for (var i = transValues.length - 1; i >= 1; i--) {
-          var rDateVal = transValues[i][0];
-          var rStudent = normalizeArabic(transValues[i][1]);
-          var rTeacher = normalizeArabic(transValues[i][2]);
-          var rCat     = (transValues[i][3] || "").toString().trim();
-          var rGrade   = (transValues[i][4] || "").toString().trim();
-          var rAmt     = parseFloat(transValues[i][5]);
+        for (let i = transValues.length - 1; i >= 1; i--) {
+          let rDateVal = transValues[i][0];
+          let rStudent = normalizeArabic(transValues[i][1]);
+          let rTeacher = normalizeArabic(transValues[i][2]);
+          let rCat     = (transValues[i][3] || "").toString().trim();
+          let rGrade   = (transValues[i][4] || "").toString().trim();
+          let rAmt     = parseFloat(transValues[i][5]);
 
-          var matchStudent = (rStudent === normStudent);
-          var matchTeacher = (rTeacher === normTeacher);
-          var matchAmount  = (isNaN(targetAmt) || rAmt === targetAmt);
-          var matchCat     = (!category || rCat === category);
-          var matchGrade   = (!grade || rGrade === grade);
-          var matchDate    = true;
+          let matchStudent = (rStudent === normStudent);
+          let matchTeacher = (rTeacher === normTeacher);
+          let matchAmount  = (isNaN(targetAmt) || rAmt === targetAmt);
+          let matchCat     = (!category || rCat === category);
+          let matchGrade   = (!grade || rGrade === grade);
+          let matchDate    = true;
 
           if (dateStr && rDateVal) {
             matchDate = compareDatesFlexible(rDateVal, dateStr);
@@ -601,29 +590,28 @@ function doPost(e) {
           if (matchStudent && matchTeacher && matchAmount && matchCat && matchGrade && matchDate) {
             transSheet.deleteRow(i + 1);
             deletedFromTrans = true;
-            break; // حذف نسخة واحدة فقط لمنع حذف التكرارات الأخرى
+            break;
           }
         }
       }
 
-      // ب) الحذف من صفحة المعلم الفردية (Teacher Tab)
-      var personalSheet = ss.getSheetByName(teacherName);
+      let personalSheet = ss.getSheetByName(teacherName);
       if (personalSheet && personalSheet.getLastRow() > 1) {
-        var pRange = personalSheet.getRange(1, 1, personalSheet.getLastRow(), personalSheet.getLastColumn());
-        var pValues = pRange.getValues();
+        let pRange = personalSheet.getRange(1, 1, personalSheet.getLastRow(), personalSheet.getLastColumn());
+        let pValues = pRange.getValues();
 
-        for (var j = pValues.length - 1; j >= 1; j--) {
-          var pDateVal = pValues[j][0];
-          var pStudent = normalizeArabic(pValues[j][1]);
-          var pCat     = (pValues[j][2] || "").toString().trim();
-          var pGrade   = (pValues[j][3] || "").toString().trim();
-          var pAmt     = parseFloat(pValues[j][4]);
+        for (let j = pValues.length - 1; j >= 1; j--) {
+          let pDateVal = pValues[j][0];
+          let pStudent = normalizeArabic(pValues[j][1]);
+          let pCat     = (pValues[j][2] || "").toString().trim();
+          let pGrade   = (pValues[j][3] || "").toString().trim();
+          let pAmt     = parseFloat(pValues[j][4]);
 
-          var pMatchStudent = (pStudent === normStudent);
-          var pMatchAmount  = (isNaN(targetAmt) || pAmt === targetAmt);
-          var pMatchCat     = (!category || pCat === category);
-          var pMatchGrade   = (!grade || pGrade === grade);
-          var pMatchDate    = true;
+          let pMatchStudent = (pStudent === normStudent);
+          let pMatchAmount  = (isNaN(targetAmt) || pAmt === targetAmt);
+          let pMatchCat     = (!category || pCat === category);
+          let pMatchGrade   = (!grade || pGrade === grade);
+          let pMatchDate    = true;
 
           if (dateStr && pDateVal) {
             pMatchDate = compareDatesFlexible(pDateVal, dateStr);
@@ -632,7 +620,7 @@ function doPost(e) {
           if (pMatchStudent && pMatchAmount && pMatchCat && pMatchGrade && pMatchDate) {
             personalSheet.deleteRow(j + 1);
             deletedFromTeacher = true;
-            break; // حذف نسخة واحدة فقط
+            break;
           }
         }
       }
@@ -670,32 +658,40 @@ function doPost(e) {
 // =========================================================
 function doGet(e) {
   try {
-    var ss = SpreadsheetApp.getActiveSpreadsheet();
-    var action = (e && e.parameter && e.parameter.action) ? e.parameter.action : "";
+    let ss = SpreadsheetApp.getActiveSpreadsheet();
+    let action = (e && e.parameter && e.parameter.action) ? e.parameter.action : "";
 
-    // 1. جلب كافة سجلات التحصيل لشاشة استعلام الطلاب
     if (action === "getPendingTransactions") {
-      var pendingSheet = ss.getSheetByName("العمليات المعلقة");
+      let pendingSheet = ss.getSheetByName("العمليات المعلقة");
       if (!pendingSheet || pendingSheet.getLastRow() <= 1) {
         return createResponse({ status: "success", pendingList: [] });
       }
 
-      var pVals = pendingSheet.getRange(2, 1, pendingSheet.getLastRow() - 1, pendingSheet.getLastColumn()).getValues();
-      var list = [];
+      let pVals = pendingSheet.getRange(2, 1, pendingSheet.getLastRow() - 1, pendingSheet.getLastColumn()).getValues();
+      let list = [];
+      let tzPending = ss.getSpreadsheetTimeZone() || "GMT+2";
 
-      for (var p = 0; p < pVals.length; p++) {
-        var row = pVals[p];
-        if (!row[0]) continue; // reqId
+      for (let p = 0; p < pVals.length; p++) {
+        let row = pVals[p];
+        if (!row[0]) continue;
 
-        var reqStatus = (row[8] || "").toString().trim();
-        var parsedItems = [];
+        let rawPendDate = row[1];
+        let pendDateStr = "";
+        if (rawPendDate instanceof Date && !isNaN(rawPendDate.getTime())) {
+          pendDateStr = Utilities.formatDate(rawPendDate, tzPending, "yyyy-MM-dd HH:mm");
+        } else if (rawPendDate !== null && rawPendDate !== undefined) {
+          pendDateStr = rawPendDate.toString().trim();
+        }
+
+        let reqStatus = (row[8] || "").toString().trim();
+        let parsedItems = [];
         try {
           if (row[9]) parsedItems = JSON.parse(row[9]);
         } catch(e) {}
 
         list.push({
           requestId: row[0] ? row[0].toString().trim() : "",
-          date: row[1] ? row[1].toString().trim() : "",
+          date: pendDateStr,
           studentName: row[2] ? row[2].toString().trim() : "",
           teachers: row[3] ? row[3].toString().trim() : "",
           category: row[4] ? row[4].toString().trim() : "",
@@ -711,33 +707,33 @@ function doGet(e) {
     }
 
     if (action === "getTransactions") {
-      var transSheet = ss.getSheetByName("Transactions");
+      let transSheet = ss.getSheetByName("Transactions");
       if (!transSheet || transSheet.getLastRow() <= 1) {
         return createResponse({ status: "success", transactions: [], totalCount: 0 });
       }
 
-      var lastRow = transSheet.getLastRow();
-      var lastCol = Math.max(transSheet.getLastColumn(), 7);
-      var values = transSheet.getRange(2, 1, lastRow - 1, lastCol).getValues();
-      var transactions = [];
-      var tz = ss.getSpreadsheetTimeZone() || "GMT+2";
+      let lastRow = transSheet.getLastRow();
+      let lastCol = Math.max(transSheet.getLastColumn(), 7);
+      let values = transSheet.getRange(2, 1, lastRow - 1, lastCol).getValues();
+      let transactions = [];
+      let tz = ss.getSpreadsheetTimeZone() || "GMT+2";
 
-      for (var i = 0; i < values.length; i++) {
-        var row = values[i];
-        var sName = row[1] ? row[1].toString().trim() : "";
-        var tName = row[2] ? row[2].toString().trim() : "";
+      for (let i = 0; i < values.length; i++) {
+        let row = values[i];
+        let sName = row[1] ? row[1].toString().trim() : "";
+        let tName = row[2] ? row[2].toString().trim() : "";
         if (!sName && !tName) continue;
 
-        var rawDate = row[0];
-        var dateStr = "";
+        let rawDate = row[0];
+        let dateStr = "";
         if (rawDate instanceof Date && !isNaN(rawDate.getTime())) {
           dateStr = Utilities.formatDate(rawDate, tz, "yyyy-MM-dd HH:mm");
         } else if (rawDate !== null && rawDate !== undefined) {
           dateStr = rawDate.toString().trim();
         }
 
-        var rawAmt = row[5];
-        var amtStr = (rawAmt !== undefined && rawAmt !== null) ? rawAmt.toString().trim() : "0";
+        let rawAmt = row[5];
+        let amtStr = (rawAmt !== undefined && rawAmt !== null) ? rawAmt.toString().trim() : "0";
 
         transactions.push({
           date: dateStr,
@@ -753,17 +749,16 @@ function doGet(e) {
       return createResponse({ status: "success", transactions: transactions, totalCount: transactions.length });
     }
 
-    // 2. الافتراضي: جلب قائمة المعلمين
-    var sheet = ss.getSheetByName("Teachers");
+    let sheet = ss.getSheetByName("Teachers");
     if (!sheet || sheet.getLastRow() <= 1) {
       return createResponse([]);
     }
 
-    var data = sheet.getRange(2, 1, sheet.getLastRow() - 1, 1).getValues();
-    var teachers = [];
-    for (var j = 0; j < data.length; j++) {
+    let data = sheet.getRange(2, 1, sheet.getLastRow() - 1, 1).getValues();
+    let teachers = [];
+    for (let j = 0; j < data.length; j++) {
       if (data[j] && data[j][0]) {
-        var name = data[j][0].toString().trim();
+        let name = data[j][0].toString().trim();
         if (name !== "" && teachers.indexOf(name) === -1) {
           teachers.push(name);
         }
@@ -777,12 +772,40 @@ function doGet(e) {
 }
 
 // =========================================================
+// مشغل تلقائي عند التعديل اليدوي داخل الشيت (onEdit)
+// =========================================================
+function onEdit(e) {
+  if (!e || !e.range) return;
+  let sheet = e.range.getSheet();
+  let sheetName = sheet.getName();
+  let editedRow = e.range.getRow();
+  let editedCol = e.range.getColumn();
+
+  // تجاهل صف العناوين أو شيت قائمة المعلمين
+  if (editedRow <= 1 || sheetName === "Teachers") return;
+
+  if (sheetName === "Transactions") {
+    // عمود الفئة (4) أو عمود الصف (5)
+    if (editedCol === 4 || editedCol === 5) {
+      sortSheetData(sheet, 4, 5);
+    }
+  } else if (sheetName === "العمليات المعلقة") {
+    // عمود الفئة (5) أو عمود الصف (6)
+    if (editedCol === 5 || editedCol === 6) {
+      sortSheetData(sheet, 5, 6);
+    }
+  } else {
+    // شيتات المعلمين الفردية: عمود الفئة (3) أو عمود الصف (4)
+    if (editedCol === 3 || editedCol === 4) {
+      sortSheetData(sheet, 3, 4);
+    }
+  }
+}
+
+// =========================================================
 // دوال المساعدة والمعمارية (Helper Functions)
 // =========================================================
 
-/**
- * الحصول على شيت العمليات المعلقة أو إنشاؤه وتنسيقه الاحترافي الشامل
- */
 function getOrCreatePendingSheet(ss) {
   var sheetName = "العمليات المعلقة";
   var sheet = ss.getSheetByName(sheetName);
@@ -792,61 +815,52 @@ function getOrCreatePendingSheet(ss) {
     sheet.setRightToLeft(true);
 
     var headers = [
-      "معرف الطلب",        // A (1)
-      "التاريخ",           // B (2)
-      "اسم الطالب",        // C (3)
-      "المعلم/المعلمين",    // D (4)
-      "الفئة",             // E (5)
-      "الصف",             // F (6)
-      "إجمالي المبلغ",     // G (7)
-      "رابط الإيصال",      // H (8)
-      "الحالة",           // I (9)
-      "تفاصيل المعاملات"   // J (10)
+      "معرف الطلب",
+      "التاريخ",
+      "اسم الطالب",
+      "المعلم/المعلمين",
+      "الفئة",
+      "الصف",
+      "إجمالي المبلغ",
+      "رابط الإيصال",
+      "الحالة",
+      "تفاصيل المعاملات"
     ];
 
     sheet.appendRow(headers);
-
-    // 1. تنسيق ترويسة الشيت الاحترافية وتجميدها
     formatHeaderRow(sheet, headers.length, "#854d0e");
 
-    // 2. ضبط عرض الأعمدة بدقة هندسية تمنع أي قص أو تشوه
     var columnWidths = {
-      1: 160, // معرف الطلب (REQ_...)
-      2: 165, // التاريخ والوقت
-      3: 220, // اسم الطالب كاملاً
-      4: 240, // المعلمون (خصوصاً مع الدفع المجمع)
-      5: 125, // المرحلة الدراسية
-      6: 120, // الصف الدراسي
-      7: 130, // إجمالي المبلغ
-      8: 260, // رابط Drive
-      9: 110, // الحالة (معلق / مؤكد / مرفوض)
-      10: 320 // تفاصيل المعاملات المفصلة JSON
+      1: 160,
+      2: 165,
+      3: 220,
+      4: 240,
+      5: 125,
+      6: 120,
+      7: 130,
+      8: 260,
+      9: 110,
+      10: 320
     };
 
     for (var colIndex in columnWidths) {
       sheet.setColumnWidth(parseInt(colIndex, 10), columnWidths[colIndex]);
     }
 
-    // 3. ضبط التنسيق الهندسي والمحاذاة التلقائية وقواعد التحقق
     try {
       var maxRows = sheet.getMaxRows();
       if (maxRows > 1) {
         var dataRange = sheet.getRange(2, 1, maxRows - 1, headers.length);
-
-        // محاذاة رأسية لكافة الخلايا
         dataRange.setVerticalAlignment("middle");
 
-        // توسيط الأعمدة ذات البيانات المحددة
-        sheet.getRange(2, 1, maxRows - 1, 2).setHorizontalAlignment("center"); // A & B
-        sheet.getRange(2, 5, maxRows - 1, 2).setHorizontalAlignment("center"); // E & F
-        sheet.getRange(2, 7, maxRows - 1, 1).setHorizontalAlignment("center").setNumberFormat("#,##0.00"); // G (المبلغ)
-        sheet.getRange(2, 9, maxRows - 1, 1).setHorizontalAlignment("center"); // I (الحالة)
+        sheet.getRange(2, 1, maxRows - 1, 2).setHorizontalAlignment("center");
+        sheet.getRange(2, 5, maxRows - 1, 2).setHorizontalAlignment("center");
+        sheet.getRange(2, 7, maxRows - 1, 1).setHorizontalAlignment("center").setNumberFormat("#,##0.00");
+        sheet.getRange(2, 9, maxRows - 1, 1).setHorizontalAlignment("center");
 
-        // التفاف النص لأسماء المعلمين وبيانات JSON لعدم التداخل
         sheet.getRange(2, 4, maxRows - 1, 1).setWrap(true);
         sheet.getRange(2, 10, maxRows - 1, 1).setWrap(true);
 
-        // إضافة قائمة منسدلة (Dropdown) تفاعلية لعمود الحالة
         var statusRule = SpreadsheetApp.newDataValidation()
           .requireValueInList(["معلق", "مؤكد", "مرفوض"], true)
           .setAllowInvalid(true)
@@ -859,9 +873,6 @@ function getOrCreatePendingSheet(ss) {
   return sheet;
 }
 
-/**
- * الحصول على شيت Transactions أو إنشاؤه وتنسيقه
- */
 function getOrCreateTransactionsSheet(ss) {
   var sheet = ss.getSheetByName("Transactions");
   if (!sheet) {
@@ -873,9 +884,6 @@ function getOrCreateTransactionsSheet(ss) {
   return sheet;
 }
 
-/**
- * الحصول على شيت المعلم الفردي أو إنشاؤه وتنسيقه
- */
 function getOrCreateTeacherSheet(ss, teacherName) {
   var sheet = ss.getSheetByName(teacherName);
   if (!sheet) {
@@ -887,9 +895,6 @@ function getOrCreateTeacherSheet(ss, teacherName) {
   return sheet;
 }
 
-/**
- * مجلد الإيصالات المؤقتة لطلبات الدفع المعلقة
- */
 var _cachedTempFolder = null;
 function getOrCreateTempReceiptsFolder() {
   if (_cachedTempFolder) return _cachedTempFolder;
@@ -916,9 +921,6 @@ function getOrCreateTempReceiptsFolder() {
   }
 }
 
-/**
- * رفع إيصال مؤقت داخل مجلد "إيصالات مؤقتة"
- */
 function uploadTempReceiptSafely(base64Data, mimeType, fileName, studentName) {
   if (!base64Data) {
     return "لا يوجد إيصال";
@@ -940,9 +942,6 @@ function uploadTempReceiptSafely(base64Data, mimeType, fileName, studentName) {
   }
 }
 
-/**
- * حذف ملف الإيصال المؤقت من Drive
- */
 function deleteReceiptFileSafely(fileUrl) {
   if (!fileUrl || typeof fileUrl !== 'string' || fileUrl.indexOf('drive.google.com') === -1) return;
   try {
@@ -979,7 +978,7 @@ function uploadReceiptSafely(base64Data, mimeType, fileName, studentName) {
  */
 function sortSheetData(sheet, catCol, gradeCol) {
   var lastRow = sheet.getLastRow();
-  if (lastRow <= 2) return; // يلزم على الأقل صفين من البيانات بعد الهيدر لعمل ترتيب
+  if (lastRow <= 2) return;
 
   var lastCol = sheet.getLastColumn();
   if (lastCol < 1 || catCol > lastCol || gradeCol > lastCol) return;
@@ -1017,9 +1016,6 @@ function sortSheetData(sheet, catCol, gradeCol) {
   range.setValues(values);
 }
 
-/**
- * تنسيق صف الترويسة (Header Row) وتجميده
- */
 function formatHeaderRow(sheet, cols, bgColor) {
   bgColor = bgColor || "#1e3a8a";
   var headerRange = sheet.getRange(1, 1, 1, cols);
@@ -1037,9 +1033,6 @@ function formatHeaderRow(sheet, cols, bgColor) {
   }
 }
 
-/**
- * دالة موحدة لتنسيق خلايا البيانات (التفاف النص + محاذاة للمنتصف أفقياً ورأسياً)
- */
 function formatSheetCells(sheet) {
   if (!sheet) return;
   var lastRow = sheet.getLastRow();
@@ -1052,18 +1045,12 @@ function formatSheetCells(sheet) {
   range.setVerticalAlignment("middle");
 }
 
-/**
- * إنشاء استجابة JSON موحدة مع الهيدر الصحيح
- */
 function createResponse(data) {
   return ContentService
     .createTextOutput(JSON.stringify(data))
     .setMimeType(ContentService.MimeType.JSON);
 }
 
-/**
- * دالة توحيد وتطبيع الأسماء والنصوص العربية لمطابقة السجلات بدقة
- */
 function normalizeArabic(text) {
   if (!text) return "";
   var s = text.toString().trim();
@@ -1077,9 +1064,6 @@ function normalizeArabic(text) {
   return s.replace(/\s+/g, ' ').trim();
 }
 
-/**
- * استخراج صيغة السنة والشهر YYYY-MM من أي تاريخ (Date object أو نص عربي/إنجليزي)
- */
 function extractYearMonth(rawDate) {
   if (!rawDate) {
     var now = new Date();
@@ -1088,23 +1072,28 @@ function extractYearMonth(rawDate) {
   if (Object.prototype.toString.call(rawDate) === '[object Date]' && !isNaN(rawDate.getTime())) {
     return Utilities.formatDate(rawDate, "GMT+2", "yyyy-MM");
   }
-  var str = rawDate.toString().replace(/[\u0660-\u0669]/g, function(d) {
-    return d.charCodeAt(0) - 1632;
-  }).replace(/\([^\)]*\)/g, '').trim();
+  var str = rawDate.toString()
+    .replace(/[\u200E\u200F\u202A-\u202E\u061C]/g, '')
+    .replace(/[\u0660-\u0669]/g, function(d) { return String(d.charCodeAt(0) - 1632); })
+    .replace(/[\u06F0-\u06F9]/g, function(d) { return String(d.charCodeAt(0) - 1776); })
+    .replace(/\([^\)]*\)/g, '')
+    .trim();
 
-  // YYYY-MM-DD
   var m1 = str.match(/(\d{4})[-\/](\d{1,2})/);
   if (m1) {
     var mStr = ("0" + m1[2]).slice(-2);
     return m1[1] + "-" + mStr;
   }
-  // DD/MM/YYYY
   var m2 = str.match(/(\d{1,2})[-\/](\d{1,2})[-\/](\d{4})/);
   if (m2) {
-    var mStr2 = ("0" + m2[2]).slice(-2);
+    var dNum = parseInt(m2[1], 10);
+    var mNum = parseInt(m2[2], 10);
+    if (mNum > 12 && dNum <= 12) {
+      mNum = dNum;
+    }
+    var mStr2 = ("0" + mNum).slice(-2);
     return m2[3] + "-" + mStr2;
   }
-  // محاولة عبر Date
   try {
     var d = new Date(str);
     if (!isNaN(d.getTime())) {
@@ -1116,9 +1105,6 @@ function extractYearMonth(rawDate) {
   return Utilities.formatDate(current, "GMT+2", "yyyy-MM");
 }
 
-/**
- * فحص هل الطالب دفع للمدرس في نفس الشهر مسبقاً في شيت Transactions
- */
 function checkExistingPayment(ss, studentName, teacherName, dateStr) {
   var transSheet = ss.getSheetByName("Transactions");
   if (!transSheet || transSheet.getLastRow() <= 1) {
@@ -1152,21 +1138,87 @@ function checkExistingPayment(ss, studentName, teacherName, dateStr) {
   return { isDuplicate: false };
 }
 
-/**
- * مقارنة التواريخ بمرونة لتجنب اختلاف كائنات التاريخ والنصوص
- */
-function compareDatesFlexible(sheetDate, targetDateStr) {
-  if (!sheetDate || !targetDateStr) return true;
+function extractYMDForGas(rawDate) {
+  if (!rawDate) return "";
+  if (Object.prototype.toString.call(rawDate) === '[object Date]' && !isNaN(rawDate.getTime())) {
+    return Utilities.formatDate(rawDate, "GMT+2", "yyyy-MM-dd");
+  }
+  var str = rawDate.toString()
+    .replace(/[\u200E\u200F\u202A-\u202E\u061C]/g, '')
+    .replace(/[\u0660-\u0669]/g, function(d) { return String(d.charCodeAt(0) - 1632); })
+    .replace(/[\u06F0-\u06F9]/g, function(d) { return String(d.charCodeAt(0) - 1776); })
+    .replace(/\([^\)]*\)/g, '')
+    .trim();
+
+  var mIso = str.match(/(\d{4})[-\/](\d{1,2})[-\/](\d{1,2})/);
+  if (mIso) {
+    return mIso[1] + "-" + ("0" + mIso[2]).slice(-2) + "-" + ("0" + mIso[3]).slice(-2);
+  }
+  var mDMY = str.match(/(\d{1,2})[-\/](\d{1,2})[-\/](\d{4})/);
+  if (mDMY) {
+    var dNum = parseInt(mDMY[1], 10);
+    var mNum = parseInt(mDMY[2], 10);
+    if (mNum > 12 && dNum <= 12) {
+      var tmp = dNum; dNum = mNum; mNum = tmp;
+    }
+    return mDMY[3] + "-" + ("0" + mNum).slice(-2) + "-" + ("0" + dNum).slice(-2);
+  }
   try {
-    var d1 = new Date(sheetDate);
-    var d2 = new Date(targetDateStr);
-    if (!isNaN(d1.getTime()) && !isNaN(d2.getTime())) {
-      return (d1.getFullYear() === d2.getFullYear() &&
-              d1.getMonth() === d2.getMonth() &&
-              d1.getDate() === d2.getDate());
+    var d = new Date(str);
+    if (!isNaN(d.getTime())) {
+      return Utilities.formatDate(d, "GMT+2", "yyyy-MM-dd");
     }
   } catch(e) {}
+  return "";
+}
+
+function compareDatesFlexible(sheetDate, targetDateStr) {
+  if (!sheetDate || !targetDateStr) return true;
+  var ymd1 = extractYMDForGas(sheetDate);
+  var ymd2 = extractYMDForGas(targetDateStr);
+  if (ymd1 && ymd2) {
+    return ymd1 === ymd2;
+  }
   var sDate = sheetDate.toString().trim();
   var tDate = targetDateStr.toString().trim();
   return sDate.indexOf(tDate) !== -1 || tDate.indexOf(sDate) !== -1;
+}
+
+// =========================================================
+// كود الزرار — ترتيب جميع التبويبات يدوياً بضغطة واحدة
+// (قم بربط الزرار في الشيت باسم الدالة: sortAllSheetsManual)
+// =========================================================
+function sortAllSheetsManual() {
+  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  var sheets = ss.getSheets();
+
+  for (var i = 0; i < sheets.length; i++) {
+    var sheet = sheets[i];
+    var name = sheet.getName();
+
+    // تخطي شيت قائمة المعلمين لأنه يحتوي على عمود واحد فقط
+    if (name === "Teachers") continue;
+
+    if (name === "Transactions") {
+      // في الشيت العام: الفئة عمود 4، الصف عمود 5
+      sortSheetData(sheet, 4, 5);
+      formatSheetCells(sheet);
+    } else if (name === "العمليات المعلقة") {
+      // في العمليات المعلقة: الفئة عمود 5، الصف عمود 6
+      sortSheetData(sheet, 5, 6);
+      formatSheetCells(sheet);
+    } else {
+      // في شيتات المعلمين الفردية فقط (التحقق من ترويسة الشيت لتجنب العبث بأي شيتات أخرى)
+      if (sheet.getLastColumn() >= 6) {
+        var h1 = (sheet.getRange(1, 1).getValue() || "").toString().trim();
+        var h2 = (sheet.getRange(1, 2).getValue() || "").toString().trim();
+        if (h1 === "التاريخ" && h2 === "اسم الطالب") {
+          sortSheetData(sheet, 3, 4);
+          formatSheetCells(sheet);
+        }
+      }
+    }
+  }
+
+  ss.toast("تم ترتيب جميع تبويبات الشيت بنجاح حسب الفئات والصفوف.", "تم الترتيب ✅", 4);
 }
