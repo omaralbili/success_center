@@ -385,13 +385,6 @@ function enterDashboard(role) {
         if (roleBadge) {
             roleBadge.innerHTML = '<span class="user-role-badge badge-student"><i class="fa-solid fa-user-graduate"></i> وضع الطالب</span>';
         }
-        if (receiptBadge) {
-            receiptBadge.textContent = '(مطلوب - إجباري)';
-            receiptBadge.style.color = '#ef4444';
-        }
-        if (receiptInput) {
-            receiptInput.required = true;
-        }
     } else if (role === 'admin') {
         adminSections.forEach(sec => {
             if (sec.classList.contains('flex-row')) {
@@ -404,13 +397,15 @@ function enterDashboard(role) {
         if (roleBadge) {
             roleBadge.innerHTML = '<span class="user-role-badge badge-admin"><i class="fa-solid fa-user-shield"></i> لوحة الإدارة</span>';
         }
-        if (receiptBadge) {
-            receiptBadge.textContent = '(اختياري للإدارة)';
-            receiptBadge.style.color = 'var(--text-muted)';
-        }
-        if (receiptInput) {
-            receiptInput.required = false;
-        }
+    }
+
+    // رفع صورة الإيصال متطلب أساسي للجميع (طالب وإدارة)
+    if (receiptBadge) {
+        receiptBadge.textContent = '(مطلوب - إجباري)';
+        receiptBadge.style.color = '#ef4444';
+    }
+    if (receiptInput) {
+        receiptInput.required = true;
     }
 
     // تحميل المعلمين والطلاب من الشيت وتعيين الوقت الحالي
@@ -1121,23 +1116,21 @@ async function addTransaction() {
         return;
     }
 
-    // إلزام الطالب برفع صورة الإيصال كمتطلب أساسي للتسجيل
-    if (isStudent) {
-        if (!file) {
-            showToast("⚠️ يجب رفع صورة إيصال الدفع أولاً لإتمام التسجيل!", "warning");
-            const receiptEl = document.getElementById("receiptFile");
-            if (receiptEl) {
-                receiptEl.scrollIntoView({ behavior: "smooth", block: "center" });
-                receiptEl.focus();
-            }
-            return;
+    // إلزام الجميع (طالب وإدارة) برفع صورة الإيصال كمتطلب أساسي للتسجيل
+    if (!file) {
+        showToast("⚠️ يجب رفع صورة إيصال الدفع أولاً لإتمام التسجيل!", "warning");
+        const receiptEl = document.getElementById("receiptFile");
+        if (receiptEl) {
+            receiptEl.scrollIntoView({ behavior: "smooth", block: "center" });
+            receiptEl.focus();
         }
-        const isImageType = file.type && file.type.startsWith("image/");
-        const isImageExt = /\.(jpe?g|png|gif|webp|bmp|heic|heif)$/i.test(file.name || "");
-        if (!isImageType && !isImageExt) {
-            showToast("⚠️ يرجى اختيار ملف صورة صالح لإيصال الدفع!", "warning");
-            return;
-        }
+        return;
+    }
+    const isImageType = file.type && file.type.startsWith("image/");
+    const isImageExt = /\.(jpe?g|png|gif|webp|bmp|heic|heif)$/i.test(file.name || "");
+    if (!isImageType && !isImageExt) {
+        showToast("⚠️ يرجى اختيار ملف صورة صالح لإيصال الدفع!", "warning");
+        return;
     }
 
     // =========================================================
@@ -1183,7 +1176,7 @@ async function addTransaction() {
         try {
             // ضغط وتجهيز صورة الإيصال تلقائياً لسرعة الإرسال ومنع الـ Timeout
             const imgData = await compressReceiptImage(file);
-            if (isStudent && (!imgData || !imgData.base64)) {
+            if (!imgData || !imgData.base64) {
                 showToast("⚠️ تعذر قراءة صورة الإيصال، يرجى اختيار صورة أخرى صالحة.", "danger");
                 showLoading(false);
                 return;
@@ -1321,7 +1314,7 @@ async function addTransaction() {
 
     try {
         const imgData = await compressReceiptImage(file);
-        if (isStudent && (!imgData || !imgData.base64)) {
+        if (!imgData || !imgData.base64) {
             showToast("⚠️ تعذر قراءة صورة الإيصال، يرجى اختيار صورة أخرى صالحة.", "danger");
             showLoading(false);
             return;

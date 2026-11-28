@@ -967,6 +967,7 @@ function uploadReceiptSafely(base64Data, mimeType, fileName, studentName) {
     var safeName = fileName || ("receipt_" + (studentName ? studentName.replace(/\s+/g, '_') : "student") + "_" + new Date().getTime() + ".jpg");
     var blob = Utilities.newBlob(decoded, safeMime, safeName);
     var file = folder.createFile(blob);
+    try { file.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW); } catch(e){}
     return file.getUrl();
   } catch (err) {
     return "فشل رفع الإيصال: " + err.message;
