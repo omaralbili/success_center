@@ -713,28 +713,44 @@ function doGet(e) {
     if (action === "getTransactions") {
       var transSheet = ss.getSheetByName("Transactions");
       if (!transSheet || transSheet.getLastRow() <= 1) {
-        return createResponse({ status: "success", transactions: [] });
+        return createResponse({ status: "success", transactions: [], totalCount: 0 });
       }
 
-      var values = transSheet.getRange(2, 1, transSheet.getLastRow() - 1, transSheet.getLastColumn()).getValues();
+      var lastRow = transSheet.getLastRow();
+      var lastCol = Math.max(transSheet.getLastColumn(), 7);
+      var values = transSheet.getRange(2, 1, lastRow - 1, lastCol).getValues();
       var transactions = [];
+      var tz = ss.getSpreadsheetTimeZone() || "GMT+2";
 
       for (var i = 0; i < values.length; i++) {
         var row = values[i];
-        if (!row[1]) continue;
+        var sName = row[1] ? row[1].toString().trim() : "";
+        var tName = row[2] ? row[2].toString().trim() : "";
+        if (!sName && !tName) continue;
+
+        var rawDate = row[0];
+        var dateStr = "";
+        if (rawDate instanceof Date && !isNaN(rawDate.getTime())) {
+          dateStr = Utilities.formatDate(rawDate, tz, "yyyy-MM-dd HH:mm");
+        } else if (rawDate !== null && rawDate !== undefined) {
+          dateStr = rawDate.toString().trim();
+        }
+
+        var rawAmt = row[5];
+        var amtStr = (rawAmt !== undefined && rawAmt !== null) ? rawAmt.toString().trim() : "0";
 
         transactions.push({
-          date: row[0] ? row[0].toString().trim() : "",
-          studentName: row[1] ? row[1].toString().trim() : "",
-          teacherName: row[2] ? row[2].toString().trim() : "",
+          date: dateStr,
+          studentName: sName,
+          teacherName: tName,
           category: row[3] ? row[3].toString().trim() : "",
           grade: row[4] ? row[4].toString().trim() : "",
-          amount: (row[5] !== undefined && row[5] !== null) ? row[5].toString().trim() : "0",
+          amount: amtStr,
           fileLink: row[6] ? row[6].toString().trim() : ""
         });
       }
 
-      return createResponse({ status: "success", transactions: transactions });
+      return createResponse({ status: "success", transactions: transactions, totalCount: transactions.length });
     }
 
     // 2. الافتراضي: جلب قائمة المعلمين

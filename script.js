@@ -376,12 +376,21 @@ function enterDashboard(role) {
     if (mainApp) mainApp.style.display = 'block';
 
     const adminSections = document.querySelectorAll('.admin-only');
+    const receiptBadge = document.getElementById('receiptRequiredBadge');
+    const receiptInput = document.getElementById('receiptFile');
 
     if (role === 'student') {
         adminSections.forEach(sec => sec.style.display = 'none');
 
         if (roleBadge) {
             roleBadge.innerHTML = '<span class="user-role-badge badge-student"><i class="fa-solid fa-user-graduate"></i> وضع الطالب</span>';
+        }
+        if (receiptBadge) {
+            receiptBadge.textContent = '(مطلوب - إجباري)';
+            receiptBadge.style.color = '#ef4444';
+        }
+        if (receiptInput) {
+            receiptInput.required = true;
         }
     } else if (role === 'admin') {
         adminSections.forEach(sec => {
@@ -394,6 +403,13 @@ function enterDashboard(role) {
 
         if (roleBadge) {
             roleBadge.innerHTML = '<span class="user-role-badge badge-admin"><i class="fa-solid fa-user-shield"></i> لوحة الإدارة</span>';
+        }
+        if (receiptBadge) {
+            receiptBadge.textContent = '(اختياري للإدارة)';
+            receiptBadge.style.color = 'var(--text-muted)';
+        }
+        if (receiptInput) {
+            receiptInput.required = false;
         }
     }
 
@@ -1056,30 +1072,34 @@ function compressReceiptImage(file, maxDimension = 1000, quality = 0.70) {
                 resolve({ base64: parts[1] || "", mimeType: file.type || "image/jpeg", fileName: file.name || "receipt.jpg" });
             };
             img.onload = () => {
-                let width = img.width;
-                let height = img.height;
+                try {
+                    let width = img.width;
+                    let height = img.height;
 
-                if (width > maxDimension || height > maxDimension) {
-                    if (width > height) {
-                        height = Math.round((height * maxDimension) / width);
-                        width = maxDimension;
-                    } else {
-                        width = Math.round((width * maxDimension) / height);
-                        height = maxDimension;
+                    if (width > maxDimension || height > maxDimension) {
+                        if (width > height) {
+                            height = Math.round((height * maxDimension) / width);
+                            width = maxDimension;
+                        } else {
+                            width = Math.round((width * maxDimension) / height);
+                            height = maxDimension;
+                        }
                     }
+
+                    const canvas = document.createElement("canvas");
+                    canvas.width = width;
+                    canvas.height = height;
+                    const ctx = canvas.getContext("2d");
+                    ctx.drawImage(img, 0, 0, width, height);
+
+                    const dataUrl = canvas.toDataURL("image/jpeg", quality);
+                    const base64 = dataUrl.split(",")[1];
+                    const safeName = (file.name || "receipt.jpg").replace(/\.[^/.]+$/, "") + ".jpg";
+
+                    resolve({ base64, mimeType: "image/jpeg", fileName: safeName });
+                } catch (_) {
+                    resolve({ base64: "", mimeType: "", fileName: "" });
                 }
-
-                const canvas = document.createElement("canvas");
-                canvas.width = width;
-                canvas.height = height;
-                const ctx = canvas.getContext("2d");
-                ctx.drawImage(img, 0, 0, width, height);
-
-                const dataUrl = canvas.toDataURL("image/jpeg", quality);
-                const base64 = dataUrl.split(",")[1];
-                const safeName = (file.name || "receipt.jpg").replace(/\.[^/.]+$/, "") + ".jpg";
-
-                resolve({ base64, mimeType: "image/jpeg", fileName: safeName });
             };
             img.src = e.target.result;
         };
@@ -1099,6 +1119,25 @@ async function addTransaction() {
     if (!sName || !date) {
         showToast("يرجى كتابة اسم الطالب وتحديد تاريخ التحصيل!", "warning");
         return;
+    }
+
+    // إلزام الطالب برفع صورة الإيصال كمتطلب أساسي للتسجيل
+    if (isStudent) {
+        if (!file) {
+            showToast("⚠️ يجب رفع صورة إيصال الدفع أولاً لإتمام التسجيل!", "warning");
+            const receiptEl = document.getElementById("receiptFile");
+            if (receiptEl) {
+                receiptEl.scrollIntoView({ behavior: "smooth", block: "center" });
+                receiptEl.focus();
+            }
+            return;
+        }
+        const isImageType = file.type && file.type.startsWith("image/");
+        const isImageExt = /\.(jpe?g|png|gif|webp|bmp|heic|heif)$/i.test(file.name || "");
+        if (!isImageType && !isImageExt) {
+            showToast("⚠️ يرجى اختيار ملف صورة صالح لإيصال الدفع!", "warning");
+            return;
+        }
     }
 
     // =========================================================
@@ -1144,6 +1183,11 @@ async function addTransaction() {
         try {
             // ضغط وتجهيز صورة الإيصال تلقائياً لسرعة الإرسال ومنع الـ Timeout
             const imgData = await compressReceiptImage(file);
+            if (isStudent && (!imgData || !imgData.base64)) {
+                showToast("⚠️ تعذر قراءة صورة الإيصال، يرجى اختيار صورة أخرى صالحة.", "danger");
+                showLoading(false);
+                return;
+            }
 
             if (isStudent) {
                 // وضع الطالب: إرسال الطلب لشيت العمليات المعلقة في انتظار تأكيد الإدارة
@@ -1277,6 +1321,11 @@ async function addTransaction() {
 
     try {
         const imgData = await compressReceiptImage(file);
+        if (isStudent && (!imgData || !imgData.base64)) {
+            showToast("⚠️ تعذر قراءة صورة الإيصال، يرجى اختيار صورة أخرى صالحة.", "danger");
+            showLoading(false);
+            return;
+        }
 
         if (isStudent) {
             // وضع الطالب: إرسال الطلب لشيت العمليات المعلقة

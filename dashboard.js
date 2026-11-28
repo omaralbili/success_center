@@ -117,33 +117,56 @@ function showToast(message, type = 'info') {
 }
 
 /* ===================================================
-   استخراج وتطبيع التاريخ بصيغة YYYY-MM
+   استخراج وتطبيع التاريخ بصيغة YYYY-MM و YYYY-MM-DD بدقة
+   يدعم الأرقام العربية، وعلامات الاتجاه الخفية، وصيغ DD/MM/YYYY و YYYY-MM-DD
    =================================================== */
-function extractYearMonth(rawDate) {
+function cleanDateString(rawDate) {
     if (!rawDate) return '';
-    const cleanStr = String(rawDate).replace(/[\u0660-\u0669]/g, d => d.charCodeAt(0) - 1632)
-                                    .replace(/\([^\)]*\)/g, '').trim();
-    // YYYY-MM
-    const mIso = cleanStr.match(/(\d{4})[-\/](\d{1,2})/);
-    if (mIso) return `${mIso[1]}-${String(mIso[2]).padStart(2, '0')}`;
-    
-    // DD/MM/YYYY
-    const mSlash = cleanStr.match(/(\d{1,2})[-\/](\d{1,2})[-\/](\d{4})/);
-    if (mSlash) return `${mSlash[3]}-${String(mSlash[2]).padStart(2, '0')}`;
+    return String(rawDate)
+        .replace(/[\u200E\u200F\u202A-\u202E\u061C]/g, '') // إزالة علامات الاتجاه الخفية
+        .replace(/[\u0660-\u0669]/g, d => d.charCodeAt(0) - 1632) // أرقام عربية
+        .replace(/[\u06F0-\u06F9]/g, d => d.charCodeAt(0) - 1776) // أرقام فارسية
+        .replace(/\([^\)]*\)/g, '')
+        .trim();
+}
 
-    const d = new Date(cleanStr);
-    if (!isNaN(d.getTime())) {
-        const y = d.getFullYear();
-        const m = String(d.getMonth() + 1).padStart(2, '0');
-        return `${y}-${m}`;
-    }
-    return '';
+function parseAmountSafe(rawVal) {
+    if (rawVal === null || rawVal === undefined || rawVal === '') return 0;
+    if (typeof rawVal === 'number') return isNaN(rawVal) ? 0 : rawVal;
+    const cleaned = String(rawVal)
+        .replace(/[\u0660-\u0669]/g, d => d.charCodeAt(0) - 1632)
+        .replace(/[\u06F0-\u06F9]/g, d => d.charCodeAt(0) - 1776)
+        .replace(/[,٬\s]/g, '');
+    const m = cleaned.match(/-?\d+(?:\.\d+)?/);
+    if (!m) return 0;
+    const num = parseFloat(m[0]);
+    return isNaN(num) ? 0 : num;
 }
 
 function extractYMD(rawDate) {
-    if (!rawDate) return '';
-    const cleanStr = String(rawDate).replace(/[\u0660-\u0669]/g, d => d.charCodeAt(0) - 1632)
-                                    .replace(/\([^\)]*\)/g, '').trim();
+    const cleanStr = cleanDateString(rawDate);
+    if (!cleanStr) return '';
+
+    // 1. صيغة YYYY-MM-DD أو YYYY/MM/DD (مثل 2026-11-28 أو 2026-11-28T19:45)
+    const mIso = cleanStr.match(/(\d{4})[-\/](\d{1,2})[-\/](\d{1,2})/);
+    if (mIso) {
+        return `${mIso[1]}-${String(mIso[2]).padStart(2, '0')}-${String(mIso[3]).padStart(2, '0')}`;
+    }
+
+    // 2. صيغة مصر/العربية DD/MM/YYYY أو DD-MM-YYYY (مثل 28/11/2026)
+    const mDMY = cleanStr.match(/(\d{1,2})[-\/](\d{1,2})[-\/](\d{4})/);
+    if (mDMY) {
+        let day = parseInt(mDMY[1], 10);
+        let month = parseInt(mDMY[2], 10);
+        const year = mDMY[3];
+        // لو الرقم الثاني > 12 فالتنسيق MM/DD/YYYY
+        if (month > 12 && day <= 12) {
+            const tmp = day; day = month; month = tmp;
+        }
+        return `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+    }
+
+    // 3. صيغة Date.toString() مثل "Sat Nov 28 2026 ..."
     const d = new Date(cleanStr);
     if (!isNaN(d.getTime())) {
         const y = d.getFullYear();
@@ -151,8 +174,17 @@ function extractYMD(rawDate) {
         const day = String(d.getDate()).padStart(2, '0');
         return `${y}-${m}-${day}`;
     }
-    const mIso = cleanStr.match(/(\d{4})[-\/](\d{1,2})[-\/](\d{1,2})/);
-    if (mIso) return `${mIso[1]}-${String(mIso[2]).padStart(2, '0')}-${String(mIso[3]).padStart(2, '0')}`;
+    return '';
+}
+
+function extractYearMonth(rawDate) {
+    const ymd = extractYMD(rawDate);
+    if (ymd) return ymd.slice(0, 7);
+
+    const cleanStr = cleanDateString(rawDate);
+    if (!cleanStr) return '';
+    const mYM = cleanStr.match(/(\d{4})[-\/](\d{1,2})/);
+    if (mYM) return `${mYM[1]}-${String(mYM[2]).padStart(2, '0')}`;
     return '';
 }
 
@@ -211,11 +243,30 @@ function onDefaultPctChange(val) {
     applyFiltersAndCalculate();
 }
 
+function getTeacherPct(teacherName) {
+    if (!teacherName) return defaultCenterPct;
+    if (teacherCustomPcts[teacherName] !== undefined) return teacherCustomPcts[teacherName];
+    const normTarget = normalizeArabic(teacherName);
+    for (const key in teacherCustomPcts) {
+        if (Object.prototype.hasOwnProperty.call(teacherCustomPcts, key) && normalizeArabic(key) === normTarget) {
+            return teacherCustomPcts[key];
+        }
+    }
+    return defaultCenterPct;
+}
+
 function onTeacherPctChange(teacherName, val) {
     let p = parseFloat(val);
     if (isNaN(p) || p < 0) p = 0;
     if (p > 100) p = 100;
 
+    // توحيد الحفظ وإزالة أي مفتاح قديم مطابق بالاسم المطبّع
+    const normTarget = normalizeArabic(teacherName);
+    for (const key in teacherCustomPcts) {
+        if (Object.prototype.hasOwnProperty.call(teacherCustomPcts, key) && normalizeArabic(key) === normTarget && key !== teacherName) {
+            delete teacherCustomPcts[key];
+        }
+    }
     teacherCustomPcts[teacherName] = p;
     localStorage.setItem(STORAGE_TEACHER_PCTS, JSON.stringify(teacherCustomPcts));
     applyFiltersAndCalculate();
@@ -290,7 +341,7 @@ async function refreshDashboardData(forceRefresh = false) {
         allTeachers = tchs;
 
         // تحديث كاش المعاملات للتقارير السريعة
-        if (allTransactions.length > 0) {
+        if (Array.isArray(allTransactions)) {
             localStorage.setItem("center_txs_cache", JSON.stringify(allTransactions));
         }
 
@@ -315,19 +366,27 @@ function populateTeachersFilter() {
     if (!sel) return;
 
     const currentVal = sel.value;
-    const tSet = new Set(allTeachers);
-    allTransactions.forEach(t => {
-        if (t.teacherName) tSet.add(t.teacherName.trim());
-    });
+    const tMap = new Map();
+    const addTeacher = (rawName) => {
+        const clean = (rawName || '').toString().trim().replace(/\s+/g, ' ');
+        if (!clean) return;
+        const norm = normalizeArabic(clean);
+        if (!tMap.has(norm)) tMap.set(norm, clean);
+    };
 
-    const sorted = Array.from(tSet).filter(Boolean).sort();
+    allTeachers.forEach(addTeacher);
+    allTransactions.forEach(t => addTeacher(t.teacherName || t['المعلم']));
+
+    const sorted = Array.from(tMap.values()).sort();
     let opts = '<option value="">-- كل المدرسين --</option>';
     sorted.forEach(t => {
         opts += `<option value="${t}">${t}</option>`;
     });
     sel.innerHTML = opts;
-    if (currentVal && sorted.includes(currentVal)) {
-        sel.value = currentVal;
+    if (currentVal) {
+        const normCurrent = normalizeArabic(currentVal);
+        const match = sorted.find(t => normalizeArabic(t) === normCurrent);
+        if (match) sel.value = match;
     }
 }
 
@@ -356,8 +415,8 @@ function applyFiltersAndCalculate() {
         const tName = (tx.teacherName || tx['المعلم'] || '').trim();
         const txCategory = (tx.category || tx['الفئة'] || tx['المرحلة'] || '').trim();
 
-        // فلتر المدرس
-        if (selectedTeacher && tName !== selectedTeacher) {
+        // فلتر المدرس (مع مراعاة التطبيع لتجنب فوارق الهمزات)
+        if (selectedTeacher && normalizeArabic(tName) !== normalizeArabic(selectedTeacher)) {
             return false;
         }
 
@@ -381,7 +440,7 @@ function applyFiltersAndCalculate() {
 
     // 2. تصفية المصروفات
     const filteredExpenses = allExpenses.filter(exp => {
-        const rawDate = exp.date || exp['date'] || '';
+        const rawDate = exp.date || exp['التاريخ'] || '';
         const expYM = extractYearMonth(rawDate);
         const expYMD = extractYMD(rawDate);
 
@@ -397,16 +456,17 @@ function applyFiltersAndCalculate() {
         return true;
     });
 
-    // 3. تجميع الإيرادات لكل معلم
+    // 3. تجميع الإيرادات لكل معلم (باستخدام الاسم المطبّع كمفتاح لمنع تكرار المعلم)
     const teachersSummaryMap = new Map();
 
     filteredTxs.forEach(tx => {
-        const tName = (tx.teacherName || tx['المعلم'] || 'غير محدد').trim();
-        const amt = parseFloat(tx.amount || tx['المبلغ'] || 0) || 0;
+        const tName = (tx.teacherName || tx['المعلم'] || 'غير محدد').trim().replace(/\s+/g, ' ');
+        const tKey = normalizeArabic(tName) || 'غير محدد';
+        const amt = parseAmountSafe(tx.amount !== undefined ? tx.amount : tx['المبلغ']);
         const sName = (tx.studentName || tx['اسم الطالب'] || '').trim();
 
-        if (!teachersSummaryMap.has(tName)) {
-            teachersSummaryMap.set(tName, {
+        if (!teachersSummaryMap.has(tKey)) {
+            teachersSummaryMap.set(tKey, {
                 teacherName: tName,
                 totalRevenue: 0,
                 studentsCount: 0,
@@ -414,7 +474,7 @@ function applyFiltersAndCalculate() {
             });
         }
 
-        const tEntry = teachersSummaryMap.get(tName);
+        const tEntry = teachersSummaryMap.get(tKey);
         tEntry.totalRevenue += amt;
         if (sName) tEntry.studentsSet.add(normalizeArabic(sName));
     });
@@ -424,9 +484,10 @@ function applyFiltersAndCalculate() {
     if (!selectedTeacher) {
         if (!selectedCategory && allTeachers.length > 0) {
             allTeachers.forEach(t => {
-                const cleanT = t.trim();
-                if (cleanT && !teachersSummaryMap.has(cleanT)) {
-                    teachersSummaryMap.set(cleanT, {
+                const cleanT = (t || '').toString().trim().replace(/\s+/g, ' ');
+                const tKey = normalizeArabic(cleanT);
+                if (cleanT && !teachersSummaryMap.has(tKey)) {
+                    teachersSummaryMap.set(tKey, {
                         teacherName: cleanT,
                         totalRevenue: 0,
                         studentsCount: 0,
@@ -437,9 +498,10 @@ function applyFiltersAndCalculate() {
         } else if (selectedCategory && allStudents.length > 0) {
             allStudents.forEach(s => {
                 const sCat = (s.category || s['الفئة'] || '').trim();
-                const tName = (s.teacherName || s.teacher || s['المعلم'] || '').trim();
-                if (tName && matchesCategoryFilter(sCat, selectedCategory) && !teachersSummaryMap.has(tName)) {
-                    teachersSummaryMap.set(tName, {
+                const tName = (s.teacherName || s.teacher || s['المعلم'] || '').trim().replace(/\s+/g, ' ');
+                const tKey = normalizeArabic(tName);
+                if (tName && matchesCategoryFilter(sCat, selectedCategory) && !teachersSummaryMap.has(tKey)) {
+                    teachersSummaryMap.set(tKey, {
                         teacherName: tName,
                         totalRevenue: 0,
                         studentsCount: 0,
@@ -462,9 +524,7 @@ function applyFiltersAndCalculate() {
         totalRevenue += rev;
 
         // نسبة المعلم
-        const pct = (teacherCustomPcts[tData.teacherName] !== undefined)
-            ? teacherCustomPcts[tData.teacherName]
-            : defaultCenterPct;
+        const pct = getTeacherPct(tData.teacherName);
 
         const centerShare = (rev * pct) / 100;
         const teacherDues = rev - centerShare;
@@ -485,7 +545,7 @@ function applyFiltersAndCalculate() {
     // حساب المصروفات
     let totalExpensesAmount = 0;
     filteredExpenses.forEach(exp => {
-        totalExpensesAmount += (parseFloat(exp.amount) || 0);
+        totalExpensesAmount += parseAmountSafe(exp.amount !== undefined ? exp.amount : exp['المبلغ']);
     });
 
     // صافي الربح الفعلي للإدارة (نصيب السنتر - المصروفات)
