@@ -143,7 +143,7 @@
                 <i class="fa-solid fa-bolt"></i>
             </div>
             <h3>الدفع عبر انستا باي (InstaPay)</h3>
-            <p>يرجى تحويل المبلغ المطلوب عبر انستا باي إلى الرقم التالي:</p>
+            <p>يمكنك الدفع مباشرة عبر رابط انستا باي أو عبر الرقم التالي:</p>
         </div>
         <div class="payment-modal-body">
             <!-- صندوق عرض المبلغ المطلوب تحويله -->
@@ -152,9 +152,17 @@
                 <span id="instapayRequiredAmount" class="required-amount-val">0 ج.م</span>
             </div>
 
+            <!-- زر رابط الدفع المباشر انستا باي -->
+            <a href="https://ipn.eg/S/elnagahcenter/instapay/7kQlKj" target="_blank" rel="noopener noreferrer" style="text-decoration: none; display: block; margin-bottom: 12px;">
+                <button type="button" class="btn-payment btn-instapay-pay" style="width: 100%; margin-top: 0;">
+                    <i class="fa-solid fa-paper-plane"></i>
+                    <span>اضغط الرابط لإرسال نقود (InstaPay)</span>
+                </button>
+            </a>
+
             <!-- رقم الهاتف للتحويل عبر انستا باي -->
             <div class="transfer-number-card">
-                <span class="transfer-label">رقم التحويل انستا باي :</span>
+                <span class="transfer-label">أو رقم التحويل انستا باي :</span>
                 <div class="transfer-number-wrapper">
                     <span id="instapayPhoneNumber" class="transfer-number" dir="ltr">01044704206</span>
                     <button type="button" class="btn-copy-number" onclick="copyInstapayValue('01044704206', 'copyIpPhoneIcon', 'copyIpPhoneText', 'رقم انستا باي')" title="نسخ الرقم">
