@@ -263,12 +263,47 @@ function calculateCurrentRequiredTotal() {
 
 function openInstapayModal() {
     const modal = document.getElementById('instapayModal');
-    if (modal) modal.style.display = 'flex';
+    if (modal) {
+        const reqEl = document.getElementById('instapayRequiredAmount');
+        if (reqEl) {
+            const total = calculateCurrentRequiredTotal();
+            reqEl.textContent = total > 0 ? `${total.toLocaleString('en-US')} ج.م` : "غير محدد بعد";
+        }
+        modal.style.display = 'flex';
+    }
 }
 
 function closeInstapayModal() {
     const modal = document.getElementById('instapayModal');
     if (modal) modal.style.display = 'none';
+}
+
+function copyInstapayValue(val, iconId, textId, label) {
+    navigator.clipboard.writeText(val).then(() => {
+        const copyIcon = document.getElementById(iconId);
+        const copyText = document.getElementById(textId);
+        if (copyIcon && copyText) {
+            copyIcon.className = 'fa-solid fa-check';
+            copyText.textContent = 'تم النسخ';
+            setTimeout(() => {
+                copyIcon.className = 'fa-solid fa-copy';
+                copyText.textContent = 'نسخ';
+            }, 2500);
+        }
+        showToast(`تم نسخ ${label} بنجاح!`, "success");
+    }).catch(() => {
+        showToast(`${label}: ${val}`, "info");
+    });
+}
+
+function confirmInstapayAndClose() {
+    closeInstapayModal();
+    showToast("تم تأكيد الدفع عبر انستا باي! يرجى رفع صورة إيصال التحويل لحفظ المعاملة.", "info");
+    const receiptInput = document.getElementById('receiptFile');
+    if (receiptInput) {
+        receiptInput.focus();
+        receiptInput.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }
 }
 
 function openVodafoneModal() {
@@ -1102,6 +1137,144 @@ function compressReceiptImage(file, maxDimension = 1000, quality = 0.70) {
     });
 }
 
+function extractYearMonthClient(rawDate, fallbackToCurrent = false) {
+    if (!rawDate) {
+        if (!fallbackToCurrent) return "";
+        const now = new Date();
+        return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+    }
+    const str = String(rawDate)
+        .replace(/[\u200E\u200F\u202A-\u202E\u061C]/g, '')
+        .replace(/[\u0660-\u0669]/g, d => String(d.charCodeAt(0) - 1632))
+        .replace(/[\u06F0-\u06F9]/g, d => String(d.charCodeAt(0) - 1776))
+        .replace(/\([^\)]*\)/g, '')
+        .trim();
+
+    const m1 = str.match(/(\d{4})[-\/](\d{1,2})/);
+    if (m1) return `${m1[1]}-${String(m1[2]).padStart(2, '0')}`;
+
+    const m2 = str.match(/(\d{1,2})[-\/](\d{1,2})[-\/](\d{4})/);
+    if (m2) {
+        let dNum = parseInt(m2[1], 10);
+        let mNum = parseInt(m2[2], 10);
+        if (mNum > 12 && dNum <= 12) mNum = dNum;
+        return `${m2[3]}-${String(mNum).padStart(2, '0')}`;
+    }
+
+    const d = new Date(str);
+    if (!isNaN(d.getTime())) {
+        return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+    }
+
+    if (!fallbackToCurrent) return "";
+    const now = new Date();
+    return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+}
+
+function normalizeGradeClient(g) {
+    if (!g) return "";
+    return normalizeArabicName(String(g).replace(/^(الصف|صف)\s+/g, '')).replace(/^ال/, '');
+}
+
+/**
+ * فحص التكرار الشهري بدقة ضد شيت التحصيل الأساسي (والطلبات المعلقة عند الطالب)
+ * المفتاح الفريد: الطالب + المعلم + الفئة + الصف + الشهر
+ */
+async function filterAllowedTransactionsBeforeSubmit(txList, checkPendingToo = false) {
+    try {
+        const txsPromise = fetch(`${SCRIPT_URL}?action=getTransactions&t=${Date.now()}`)
+            .then(r => r.json())
+            .then(d => (d && Array.isArray(d.transactions)) ? d.transactions : (Array.isArray(d) ? d : []))
+            .catch(() => null);
+
+        const pendPromise = checkPendingToo
+            ? fetch(`${PENDING_SCRIPT_URL}?action=getPendingTransactions&t=${Date.now()}`)
+                .then(r => r.json())
+                .then(d => (d && Array.isArray(d.pendingList)) ? d.pendingList : [])
+                .catch(() => [])
+            : Promise.resolve([]);
+
+        const [existingTxs, pendingList] = await Promise.all([txsPromise, pendPromise]);
+        if (!Array.isArray(existingTxs)) {
+            return { allowed: txList, duplicates: [] };
+        }
+
+        const allowed = [];
+        const duplicates = [];
+
+        for (const tx of txList) {
+            const normStudent = normalizeArabicName(tx.studentName);
+            const normTeacher = normalizeArabicName(tx.teacherName);
+            const normCat = normalizeArabicName(tx.category || "");
+            const normGrd = normalizeGradeClient(tx.grade || "");
+            const targetMonth = extractYearMonthClient(tx.date, true);
+
+            let dupReason = null;
+
+            // 1) فحص شيت التحصيل الأساسي
+            for (let i = 0; i < existingTxs.length; i++) {
+                const row = existingTxs[i];
+                const rStudent = normalizeArabicName(row.studentName || row['اسم الطالب'] || "");
+                const rTeacher = normalizeArabicName(row.teacherName || row['المعلم'] || "");
+                if (!rStudent || !rTeacher) continue;
+                if (rStudent !== normStudent || rTeacher !== normTeacher) continue;
+
+                const rCat = normalizeArabicName(row.category || row['الفئة'] || "");
+                const rGrd = normalizeGradeClient(row.grade || row['الصف'] || "");
+                if (normCat && rCat && rCat !== normCat) continue;
+                if (normGrd && rGrd && rGrd !== normGrd) continue;
+
+                const rMonth = extractYearMonthClient(row.date || row['التاريخ'] || "", false);
+                if (rMonth && rMonth === targetMonth) {
+                    dupReason = `الأستاذ/ ${tx.teacherName} (مدفوع مسبقاً لشهر ${targetMonth})`;
+                    break;
+                }
+            }
+
+            // 2) فحص الطلبات المعلقة (في وضع الطالب)
+            if (!dupReason && checkPendingToo && Array.isArray(pendingList)) {
+                for (let j = 0; j < pendingList.length; j++) {
+                    const p = pendingList[j];
+                    const pStatus = (p.status || "معلق").trim();
+                    if (pStatus !== "معلق" && pStatus !== "") continue;
+                    const pStudent = normalizeArabicName(p.studentName || "");
+                    if (!pStudent || pStudent !== normStudent) continue;
+
+                    const pCat = normalizeArabicName(p.category || "");
+                    const pGrd = normalizeGradeClient(p.grade || "");
+                    if (normCat && pCat && pCat !== normCat) continue;
+                    if (normGrd && pGrd && pGrd !== normGrd) continue;
+
+                    const pMonth = extractYearMonthClient(p.date || "", false);
+                    if (!pMonth || pMonth !== targetMonth) continue;
+
+                    const pTeachers = [];
+                    if (Array.isArray(p.items) && p.items.length > 0) {
+                        p.items.forEach(it => { if (it && it.teacherName) pTeachers.push(normalizeArabicName(it.teacherName)); });
+                    } else if (p.teachers) {
+                        p.teachers.split(/[،,]/).forEach(t => { if (t && t.trim()) pTeachers.push(normalizeArabicName(t)); });
+                    }
+
+                    if (pTeachers.includes(normTeacher)) {
+                        dupReason = `الأستاذ/ ${tx.teacherName} (يوجد طلب معلق قيد المراجعة لشهر ${targetMonth})`;
+                        break;
+                    }
+                }
+            }
+
+            if (dupReason) {
+                duplicates.push(dupReason);
+            } else {
+                allowed.push(tx);
+            }
+        }
+
+        return { allowed, duplicates };
+    } catch (e) {
+        return { allowed: txList, duplicates: [] };
+    }
+}
+
 async function addTransaction() {
     let sName = document.getElementById("studentName").value.trim();
     // توحيد الأسماء المركبة مثل عبد الله -> عبدالله
@@ -1174,6 +1347,18 @@ async function addTransaction() {
         showLoading(true);
 
         try {
+            // فحص التكرار الشهري الجذري قبل الرفع (ضد شيت التحصيل الأساسي + الطلبات المعلقة)
+            const dupCheckRes = await filterAllowedTransactionsBeforeSubmit(transactionsToPay, isStudent);
+            if (dupCheckRes.allowed.length === 0) {
+                showToast(`⚠️ جميع المعلمين المحددين مدفوع لهم مسبقاً في هذا الشهر:\n${dupCheckRes.duplicates.join(' • ')}`, "warning");
+                showLoading(false);
+                return;
+            }
+            if (dupCheckRes.duplicates.length > 0) {
+                showToast(`تنبيه: تم استبعاد (${dupCheckRes.duplicates.length}) معلمين لوجود دفع/طلب مسبق في نفس الشهر.`, "warning");
+                transactionsToPay.splice(0, transactionsToPay.length, ...dupCheckRes.allowed);
+            }
+
             // ضغط وتجهيز صورة الإيصال تلقائياً لسرعة الإرسال ومنع الـ Timeout
             const imgData = await compressReceiptImage(file);
             if (!imgData || !imgData.base64) {
@@ -1313,6 +1498,22 @@ async function addTransaction() {
     showLoading(true);
 
     try {
+        // فحص التكرار الشهري الجذري قبل الرفع (ضد شيت التحصيل الأساسي + الطلبات المعلقة)
+        const singleDupRes = await filterAllowedTransactionsBeforeSubmit([{
+            studentName: sName,
+            teacherName: tName,
+            category: cat,
+            grade: grade,
+            amount: amount,
+            date: date
+        }], isStudent);
+
+        if (singleDupRes.allowed.length === 0) {
+            showToast(`⚠️ تنبيه: ${singleDupRes.duplicates[0] || "هذا الطالب مدفوع له مسبقاً لهذا المعلم في نفس الشهر"} — تم منع التكرار.`, "warning");
+            showLoading(false);
+            return;
+        }
+
         const imgData = await compressReceiptImage(file);
         if (!imgData || !imgData.base64) {
             showToast("⚠️ تعذر قراءة صورة الإيصال، يرجى اختيار صورة أخرى صالحة.", "danger");

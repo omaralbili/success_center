@@ -114,7 +114,7 @@ function doPost(e) {
         return createResponse({ status: "error", message: "بيانات الطالب والمعلم مطلوبة." });
       }
 
-      let dupCheck = checkExistingPayment(ss, studentName, teacherName, date);
+      let dupCheck = checkExistingPayment(ss, studentName, teacherName, date, category, grade);
       if (dupCheck.isDuplicate) {
         return createResponse({
           status: "duplicate",
@@ -159,7 +159,9 @@ function doPost(e) {
         let bDate    = (bTx.date || new Date().toLocaleString('ar-EG')).toString().trim();
 
         if (bStudent && bTeacher) {
-          let bDup = checkExistingPayment(ss, bStudent, bTeacher, bDate);
+          let bCat = (bTx.category || "").toString().trim();
+          let bGrd = (bTx.grade || "").toString().trim();
+          let bDup = checkExistingPayment(ss, bStudent, bTeacher, bDate, bCat, bGrd);
           if (bDup.isDuplicate) {
             skippedDuplicates.push("المعلم: " + bTeacher + " (مدفوع مسبقاً لشهر " + bDup.month + ")");
             continue;
@@ -361,7 +363,7 @@ function doPost(e) {
 
         if (!itemStudent || !itemTeacher) continue;
 
-        let kDup = checkExistingPayment(ss, itemStudent, itemTeacher, itemDt);
+        let kDup = checkExistingPayment(ss, itemStudent, itemTeacher, itemDt, itemCat, itemGrd);
         if (kDup.isDuplicate) {
           skippedCount++;
           continue;
@@ -1104,10 +1106,12 @@ function normalizeArabic(text) {
   return s.replace(/\s+/g, ' ').trim();
 }
 
-function extractYearMonth(rawDate) {
+function extractYearMonth(rawDate, fallbackToCurrent) {
   if (!rawDate) {
-    var now = new Date();
-    return Utilities.formatDate(now, "GMT+2", "yyyy-MM");
+    if (fallbackToCurrent) {
+      return Utilities.formatDate(new Date(), "GMT+2", "yyyy-MM");
+    }
+    return "";
   }
   if (Object.prototype.toString.call(rawDate) === '[object Date]' && !isNaN(rawDate.getTime())) {
     return Utilities.formatDate(rawDate, "GMT+2", "yyyy-MM");
@@ -1141,35 +1145,52 @@ function extractYearMonth(rawDate) {
     }
   } catch(e) {}
 
-  var current = new Date();
-  return Utilities.formatDate(current, "GMT+2", "yyyy-MM");
+  if (fallbackToCurrent) {
+    return Utilities.formatDate(new Date(), "GMT+2", "yyyy-MM");
+  }
+  return "";
 }
 
-function checkExistingPayment(ss, studentName, teacherName, dateStr) {
+function normalizeGradeForDup(g) {
+  if (!g) return "";
+  return normalizeArabic(g.toString().replace(/^(الصف|صف)\s+/g, '')).replace(/^ال/, '');
+}
+
+function checkExistingPayment(ss, studentName, teacherName, dateStr, category, grade) {
   var transSheet = ss.getSheetByName("Transactions");
   if (!transSheet || transSheet.getLastRow() <= 1) {
     return { isDuplicate: false };
   }
 
-  var targetMonth = extractYearMonth(dateStr);
+  var targetMonth = extractYearMonth(dateStr, true);
   var normStudent = normalizeArabic(studentName);
   var normTeacher = normalizeArabic(teacherName);
+  var normCat     = normalizeArabic(category || "");
+  var normGrd     = normalizeGradeForDup(grade || "");
 
-  var vals = transSheet.getRange(2, 1, transSheet.getLastRow() - 1, 3).getValues();
+  var lastCol = Math.max(transSheet.getLastColumn(), 5);
+  var vals = transSheet.getRange(2, 1, transSheet.getLastRow() - 1, lastCol).getValues();
   for (var i = 0; i < vals.length; i++) {
     var rowDate = vals[i][0];
     var rowStudent = vals[i][1];
     var rowTeacher = vals[i][2];
+    var rowCat = vals[i][3] || "";
+    var rowGrd = vals[i][4] || "";
 
     if (!rowStudent || !rowTeacher) continue;
 
     if (normalizeArabic(rowStudent) === normStudent && normalizeArabic(rowTeacher) === normTeacher) {
-      var rowMonth = extractYearMonth(rowDate);
-      if (rowMonth === targetMonth) {
+      // إذا وُجدت الفئة في السجلين يجب تطابقهما (لمنع تداخل الأسماء المتشابهة في مراحل مختلفة)
+      if (normCat && rowCat && normalizeArabic(rowCat) !== normCat) continue;
+      // إذا وُجد الصف في السجلين يجب تطابقهما
+      if (normGrd && rowGrd && normalizeGradeForDup(rowGrd) !== normGrd) continue;
+
+      var rowMonth = extractYearMonth(rowDate, false);
+      if (rowMonth && rowMonth === targetMonth) {
         return {
           isDuplicate: true,
           month: targetMonth,
-          existingDate: (rowDate ? rowDate.toString() : targetMonth)
+          existingDate: (rowDate instanceof Date ? Utilities.formatDate(rowDate, "GMT+2", "yyyy-MM-dd") : (rowDate ? rowDate.toString() : targetMonth))
         };
       }
     }

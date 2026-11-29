@@ -65,12 +65,12 @@ function doPost(e) {
 
       var pendingSheet = getOrCreatePendingSheet(ss);
 
-      // التحقق من وجود طلب معلق مسبقاً لنفس الطالب في نفس الشهر
-      var dupCheck = checkExistingPending(pendingSheet, studentName, dateStr);
+      // التحقق من وجود طلب معلق مسبقاً لنفس الطالب والمعلم والصف في نفس الشهر
+      var dupCheck = checkExistingPending(pendingSheet, studentName, teachersStr, category, grade, items, dateStr);
       if (dupCheck.isDuplicate) {
         return createResponse({
           status: "duplicate",
-          message: "تنبيه: يوجد طلب دفع معلق بالفعل للطالب (" + studentName + ") لشهر (" + dupCheck.month + ") برقم (" + dupCheck.requestId + ") وهو قيد مراجعة الإدارة. تم منع إرسال طلب مكرر."
+          message: "تنبيه: يوجد طلب دفع معلق بالفعل للطالب (" + studentName + ") لدى الأستاذ/ (" + dupCheck.teacherName + ") لشهر (" + dupCheck.month + ") برقم (" + dupCheck.requestId + "). تم منع إرسال طلب مكرر."
         });
       }
 
@@ -390,59 +390,118 @@ function normalizeArabic(text) {
 /**
  * استخراج صيغة السنة والشهر YYYY-MM
  */
-function extractYearMonth(rawDate) {
+function extractYearMonth(rawDate, fallbackToCurrent) {
   if (!rawDate) {
-    return Utilities.formatDate(new Date(), "GMT+2", "yyyy-MM");
+    return fallbackToCurrent ? Utilities.formatDate(new Date(), "GMT+2", "yyyy-MM") : "";
   }
   if (Object.prototype.toString.call(rawDate) === '[object Date]' && !isNaN(rawDate.getTime())) {
     return Utilities.formatDate(rawDate, "GMT+2", "yyyy-MM");
   }
-  var str = rawDate.toString().replace(/[\u0660-\u0669]/g, function(d) {
-    return d.charCodeAt(0) - 1632;
-  }).replace(/\([^\)]*\)/g, '').trim();
+  var str = rawDate.toString()
+    .replace(/[\u200E\u200F\u202A-\u202E\u061C]/g, '')
+    .replace(/[\u0660-\u0669]/g, function(d) { return String(d.charCodeAt(0) - 1632); })
+    .replace(/[\u06F0-\u06F9]/g, function(d) { return String(d.charCodeAt(0) - 1776); })
+    .replace(/\([^\)]*\)/g, '')
+    .trim();
 
   var m1 = str.match(/(\d{4})[-\/](\d{1,2})/);
   if (m1) return m1[1] + "-" + ("0" + m1[2]).slice(-2);
 
   var m2 = str.match(/(\d{1,2})[-\/](\d{1,2})[-\/](\d{4})/);
-  if (m2) return m2[3] + "-" + ("0" + m2[2]).slice(-2);
+  if (m2) {
+    var dNum = parseInt(m2[1], 10);
+    var mNum = parseInt(m2[2], 10);
+    if (mNum > 12 && dNum <= 12) mNum = dNum;
+    return m2[3] + "-" + ("0" + mNum).slice(-2);
+  }
 
   try {
     var d = new Date(str);
     if (!isNaN(d.getTime())) return Utilities.formatDate(d, "GMT+2", "yyyy-MM");
   } catch(e) {}
 
-  return Utilities.formatDate(new Date(), "GMT+2", "yyyy-MM");
+  return fallbackToCurrent ? Utilities.formatDate(new Date(), "GMT+2", "yyyy-MM") : "";
+}
+
+function normalizeGradeForDup(g) {
+  if (!g) return "";
+  return normalizeArabic(g.toString().replace(/^(الصف|صف)\s+/g, '')).replace(/^ال/, '');
 }
 
 /**
- * فحص وجود طلب معلق مسبقاً لنفس الطالب في نفس الشهر
+ * فحص وجود طلب معلق مسبقاً لنفس الطالب مع نفس المعلم (والصف/الفئة) في نفس الشهر
  */
-function checkExistingPending(pendingSheet, studentName, dateStr) {
+function checkExistingPending(pendingSheet, studentName, teachersStr, category, grade, items, dateStr) {
   if (!pendingSheet || pendingSheet.getLastRow() <= 1) {
     return { isDuplicate: false };
   }
-  var targetMonth = extractYearMonth(dateStr);
+  var targetMonth = extractYearMonth(dateStr, true);
   var normStudent = normalizeArabic(studentName);
-  var vals = pendingSheet.getRange(2, 1, pendingSheet.getLastRow() - 1, 9).getValues();
+  var normCat     = normalizeArabic(category || "");
+  var normGrd     = normalizeGradeForDup(grade || "");
+
+  // استخراج قائمة المعلمين المطلوب الدفع لهم في هذا الطلب
+  var targetTeachers = [];
+  if (Array.isArray(items) && items.length > 0) {
+    for (var k = 0; k < items.length; k++) {
+      if (items[k] && items[k].teacherName) {
+        targetTeachers.push(items[k].teacherName.toString().trim());
+      }
+    }
+  } else if (teachersStr) {
+    teachersStr.split(/[،,]/).forEach(function(t) {
+      if (t && t.trim()) targetTeachers.push(t.trim());
+    });
+  }
+
+  var lastCol = Math.max(pendingSheet.getLastColumn(), 10);
+  var vals = pendingSheet.getRange(2, 1, pendingSheet.getLastRow() - 1, lastCol).getValues();
 
   for (var i = 0; i < vals.length; i++) {
     var reqId = vals[i][0];
     var rowDate = vals[i][1];
     var rowStudent = vals[i][2];
+    var rowTeachersStr = (vals[i][3] || "").toString().trim();
+    var rowCat = (vals[i][4] || "").toString().trim();
+    var rowGrd = (vals[i][5] || "").toString().trim();
     var rowStatus = (vals[i][8] || "").toString().trim();
+    var rowItemsJson = vals[i][9];
 
-    // فحص الطلبات التي لا تزال معلقة
     if (rowStatus !== "معلق" && rowStatus !== "") continue;
     if (!rowStudent) continue;
+    if (normalizeArabic(rowStudent) !== normStudent) continue;
+    if (normCat && rowCat && normalizeArabic(rowCat) !== normCat) continue;
+    if (normGrd && rowGrd && normalizeGradeForDup(rowGrd) !== normGrd) continue;
 
-    if (normalizeArabic(rowStudent) === normStudent) {
-      var rowMonth = extractYearMonth(rowDate);
-      if (rowMonth === targetMonth) {
+    var rowMonth = extractYearMonth(rowDate, false);
+    if (!rowMonth || rowMonth !== targetMonth) continue;
+
+    // استخراج المعلمين في الصف المعلق الموجود
+    var existingTeachers = [];
+    try {
+      if (rowItemsJson) {
+        var parsed = JSON.parse(rowItemsJson);
+        if (Array.isArray(parsed)) {
+          for (var p = 0; p < parsed.length; p++) {
+            if (parsed[p] && parsed[p].teacherName) existingTeachers.push(normalizeArabic(parsed[p].teacherName));
+          }
+        }
+      }
+    } catch(e) {}
+    if (existingTeachers.length === 0 && rowTeachersStr) {
+      rowTeachersStr.split(/[،,]/).forEach(function(t) {
+        if (t && t.trim()) existingTeachers.push(normalizeArabic(t));
+      });
+    }
+
+    for (var tt = 0; tt < targetTeachers.length; tt++) {
+      var nt = normalizeArabic(targetTeachers[tt]);
+      if (nt && existingTeachers.indexOf(nt) !== -1) {
         return {
           isDuplicate: true,
           month: targetMonth,
-          requestId: reqId
+          requestId: reqId,
+          teacherName: targetTeachers[tt]
         };
       }
     }

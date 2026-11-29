@@ -143,17 +143,41 @@
                 <i class="fa-solid fa-bolt"></i>
             </div>
             <h3>الدفع عبر انستا باي (InstaPay)</h3>
+            <p>يرجى تحويل المبلغ المطلوب عبر انستا باي إلى الرقم التالي:</p>
         </div>
         <div class="payment-modal-body">
-            <div class="service-notice-box">
-                <i class="fa-solid fa-clock-rotate-left"></i>
-                <p>سيتم تفعيل الخدمة قريباً</p>
+            <!-- صندوق عرض المبلغ المطلوب تحويله -->
+            <div class="modal-required-amount-badge">
+                <span class="required-amount-label">المبلغ المطلوب تحويله:</span>
+                <span id="instapayRequiredAmount" class="required-amount-val">0 ج.م</span>
             </div>
-            <p class="service-notice-desc">نعمل حالياً على تجهيز بوابات الدفع الفوري لتوفير التحصيل التلقائي المباشر.</p>
+
+            <!-- رقم الهاتف للتحويل عبر انستا باي -->
+            <div class="transfer-number-card">
+                <span class="transfer-label">رقم التحويل انستا باي :</span>
+                <div class="transfer-number-wrapper">
+                    <span id="instapayPhoneNumber" class="transfer-number" dir="ltr">01044704206</span>
+                    <button type="button" class="btn-copy-number" onclick="copyInstapayValue('01044704206', 'copyIpPhoneIcon', 'copyIpPhoneText', 'رقم انستا باي')" title="نسخ الرقم">
+                        <i id="copyIpPhoneIcon" class="fa-solid fa-copy"></i>
+                        <span id="copyIpPhoneText">نسخ</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- تنبيه لقطة الشاشة -->
+            <div class="transfer-warning-box">
+                <i class="fa-solid fa-triangle-exclamation"></i>
+                <div>
+                    <strong>تحذير هام:</strong>
+                    <p>قم بأخذ لقطة شاشة لإيصال التحويل موثقة بالتاريخ والوقت</p>
+                </div>
+            </div>
+            <p class="receipt-note-text"><i class="fa-solid fa-circle-info"></i> ثم قم برفع لقطة الشاشة في خانة صورة الإيصال بالأسفل لتسجيلها في النظام.</p>
         </div>
         <div class="modal-actions">
-            <button type="button" class="btn-indigo" onclick="closeInstapayModal()">
-                <i class="fa-solid fa-check"></i> حسناً
+            <button type="button" class="btn-success btn-paid-confirm" onclick="confirmInstapayAndClose()">
+                <i class="fa-solid fa-circle-check"></i>
+                <span>تم الدفع (رفع الإيصال)</span>
             </button>
         </div>
     </div>
