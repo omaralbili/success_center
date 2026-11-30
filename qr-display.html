@@ -465,12 +465,15 @@
     <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
 
     <script>
-        // إعدادات التوليد المتغير
+        // إعدادات التوليد المتغير والمزامنة الحية مع السيرفر
+        const ATT_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbwqGlBz-aIG9uqyHOB5Y30Io7GnIkRzKWbejh-nHMl2nhVXEUNkNPAG9S4IvXRObd-N/exec";
         const REFRESH_SECONDS = 25;
         let timeLeft = REFRESH_SECONDS;
         let qrTimerInterval = null;
         let qrcodeInstance = null;
         let todayStudentsCount = 0;
+        const _seenAttendanceKeys = new Set();
+        let _isInitialSync = true;
 
         // توليد توكن مشفر وتخزينه
         function generateNewToken() {
@@ -589,9 +592,18 @@
             } catch (_) {}
         }
 
-        // ── إضافة سجل حضور لحظي في القائمة الجانبية ──
-        function addLiveAttendanceItem(record) {
-            playChimeSound();
+        // ── إضافة سجل حضور لحظي في القائمة الجانبية (مع منع التكرار) ──
+        function getRecordUniqueKey(record) {
+            if (record.rowId) return String(record.rowId);
+            return `${(record.studentName || '').trim()}___${(record.teacher || '').trim()}___${(record.date || '').trim()}`;
+        }
+
+        function addLiveAttendanceItem(record, silent = false) {
+            const key = getRecordUniqueKey(record);
+            if (_seenAttendanceKeys.has(key)) return;
+            _seenAttendanceKeys.add(key);
+
+            if (!silent) playChimeSound();
 
             const container = document.getElementById("liveFeedContainer");
             const emptyEl = document.getElementById("emptyLiveFeed");
@@ -601,7 +613,7 @@
             document.getElementById("todayCountPill").textContent = `${todayStudentsCount} حاضر`;
 
             const item = document.createElement("div");
-            item.className = "live-student-item highlight-new";
+            item.className = silent ? "live-student-item" : "live-student-item highlight-new";
             item.innerHTML = `
                 <div class="student-item-info">
                     <strong><i class="fa-solid fa-circle-check" style="color:#10b981; margin-left:5px;"></i>${record.studentName}</strong>
@@ -612,12 +624,48 @@
 
             container.insertBefore(item, container.firstChild);
 
-            setTimeout(() => {
-                item.classList.remove("highlight-new");
-            }, 3000);
+            if (!silent) {
+                setTimeout(() => {
+                    item.classList.remove("highlight-new");
+                }, 3000);
+                showLiveToast(`🟢 سجل حضور: ${record.studentName} (أ/ ${record.teacher})`);
+            }
+        }
 
-            // عرض إشعار Toast
-            showLiveToast(`🟢 سجل حضور: ${record.studentName} (أ/ ${record.teacher})`);
+        function getTodayLocalYMD() {
+            const d = new Date();
+            return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+        }
+
+        function normalizeDateToYMD(raw) {
+            if (!raw) return "";
+            const s = String(raw).trim();
+            const mIso = s.match(/(\d{4})[-\/](\d{1,2})[-\/](\d{1,2})/);
+            if (mIso) return `${mIso[1]}-${String(mIso[2]).padStart(2, '0')}-${String(mIso[3]).padStart(2, '0')}`;
+            const d = new Date(s);
+            if (!isNaN(d.getTime())) {
+                return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+            }
+            return "";
+        }
+
+        async function pollRemoteAttendance() {
+            try {
+                const res = await fetch(`${ATT_SCRIPT_URL}?action=getAttendance&t=${Date.now()}`, { redirect: 'follow' });
+                const data = await res.json();
+                const list = Array.isArray(data) ? data : (Array.isArray(data.records) ? data.records : []);
+                const todayYMD = getTodayLocalYMD();
+
+                const todayPresent = list.filter(r => {
+                    const rDate = normalizeDateToYMD(r.date);
+                    return rDate === todayYMD && (r.status || 'حاضر') === 'حاضر';
+                });
+
+                todayPresent.forEach(r => {
+                    addLiveAttendanceItem(r, _isInitialSync);
+                });
+                _isInitialSync = false;
+            } catch (_) {}
         }
 
         function showLiveToast(msg) {
@@ -631,27 +679,31 @@
             }, 3500);
         }
 
-        // ── الاستماع اللحظي للحضور (BroadcastChannel + LocalStorage) ──
+        // ── الاستماع اللحظي للحضور (BroadcastChannel + LocalStorage + Live Server Polling) ──
         function setupLiveListeners() {
-            // 1. BroadcastChannel
+            // 1. BroadcastChannel (لنفس الجهاز)
             try {
                 const bc = new BroadcastChannel('center_attendance_channel');
                 bc.onmessage = (event) => {
                     if (event.data && event.data.type === 'NEW_ATTENDANCE' && event.data.record) {
-                        addLiveAttendanceItem(event.data.record);
+                        addLiveAttendanceItem(event.data.record, false);
                     }
                 };
             } catch (_) {}
 
-            // 2. Storage event
+            // 2. Storage event (لنفس المتصفح)
             window.addEventListener('storage', (e) => {
                 if (e.key === 'center_live_attendance_sync' && e.newValue) {
                     try {
                         const rec = JSON.parse(e.newValue);
-                        addLiveAttendanceItem(rec);
+                        addLiveAttendanceItem(rec, false);
                     } catch (_) {}
                 }
             });
+
+            // 3. المزامنة الحية من السيرفر كل 5 ثوانٍ (لاستقبال تسجيلات الطلاب من هواتفهم!)
+            pollRemoteAttendance();
+            setInterval(pollRemoteAttendance, 5000);
         }
 
         // ملء الشاشة

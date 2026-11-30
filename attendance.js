@@ -1060,35 +1060,75 @@ function playAttChime() {
     } catch (_) {}
 }
 
+const _seenLiveKeys = new Set();
+let _tabQrPollInterval = null;
+let _tabQrInitialSync = true;
+
 function setupAttendanceLiveSync() {
     // 1. استقبال عبر BroadcastChannel
     try {
         const bc = new BroadcastChannel('center_attendance_channel');
         bc.onmessage = (event) => {
             if (event.data && event.data.type === 'NEW_ATTENDANCE' && event.data.record) {
-                handleIncomingAttendance(event.data.record);
+                handleIncomingAttendance(event.data.record, false);
             }
         };
     } catch (_) {}
 
-    // 2. استقبال عبر Storage Event (للتوافق بين كل النوافذ والأجهزة)
+    // 2. استقبال عبر Storage Event
     window.addEventListener('storage', (e) => {
         if (e.key === 'center_live_attendance_sync' && e.newValue) {
             try {
                 const rec = JSON.parse(e.newValue);
-                handleIncomingAttendance(rec);
+                handleIncomingAttendance(rec, false);
             } catch (_) {}
         }
     });
+
+    // 3. المزامنة الحية من السيرفر كل 5 ثوانٍ أثناء فتح تبويب شاشة الـ QR
+    if (_tabQrPollInterval) clearInterval(_tabQrPollInterval);
+    _tabQrPollInterval = setInterval(() => {
+        if (document.getElementById('tabQr')?.classList.contains('active')) {
+            pollRemoteAttendanceForTab();
+        }
+    }, 5000);
 }
 
-function handleIncomingAttendance(rec) {
-    playAttChime();
-    showToast(`🟢 سجل حضور للتو: ${rec.studentName} مع أ/ ${rec.teacher}`, 'success');
+async function pollRemoteAttendanceForTab() {
+    try {
+        const res = await fetch(`${ATT_SCRIPT_URL}?action=getAttendance&t=${Date.now()}`, { redirect: 'follow' });
+        const data = await res.json();
+        const list = Array.isArray(data) ? data : (Array.isArray(data.records) ? data.records : []);
+        const now = new Date();
+        const todayYMD = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+
+        list.forEach(r => {
+            const d = normalizeToYMD(r.date);
+            if (d === todayYMD && (r.status || 'حاضر') === 'حاضر') {
+                handleIncomingAttendance({
+                    ...r,
+                    date: d,
+                    time: normalizeToTimeStr(r.time)
+                }, _tabQrInitialSync);
+            }
+        });
+        _tabQrInitialSync = false;
+    } catch (_) {}
+}
+
+function handleIncomingAttendance(rec, silent = false) {
+    const key = rec.rowId ? String(rec.rowId) : `${(rec.studentName || '').trim()}___${(rec.teacher || '').trim()}___${(rec.date || '').trim()}`;
+    if (_seenLiveKeys.has(key)) return;
+    _seenLiveKeys.add(key);
+
+    if (!silent) {
+        playAttChime();
+        showToast(`🟢 سجل حضور للتو: ${rec.studentName} مع أ/ ${rec.teacher}`, 'success');
+    }
 
     // 1. إضافة السجل في أعلى قائمة allRecords
     const newRecordObj = {
-        rowId: rec.id || Date.now(),
+        rowId: rec.rowId || rec.id || Date.now(),
         studentName: rec.studentName,
         teacher: rec.teacher,
         category: rec.category || '',
@@ -1099,7 +1139,9 @@ function handleIncomingAttendance(rec) {
         note: rec.note || '[سجل عبر QR]'
     };
 
-    allRecords.unshift(newRecordObj);
+    if (!allRecords.some(x => String(x.rowId) === String(newRecordObj.rowId))) {
+        allRecords.unshift(newRecordObj);
+    }
 
     // 2. تحديث جدول السجلات إذا كان معروضاً
     applyFilter();
