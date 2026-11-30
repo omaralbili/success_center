@@ -196,11 +196,36 @@ function showToast(message, type = 'info') {
    إدارة شاشات الدخول والصلاحيات (طالب / إدارة)
    =================================================== */
 function checkCurrentSession() {
+    const urlParams = new URLSearchParams(window.location.search);
+    const authRequired = urlParams.get('auth') === 'required';
     const role = sessionStorage.getItem('userRole');
-    if (role === 'admin' || role === 'student') {
-        enterDashboard(role);
+
+    if (role === 'admin') {
+        enterDashboard('admin');
+        return;
+    }
+
+    // استعادة جلسة الإدارة إذا كانت سارية ولم يقم بالخروج
+    try {
+        const rawAdmin = localStorage.getItem('center_admin_session');
+        if (rawAdmin) {
+            const parsed = JSON.parse(rawAdmin);
+            if (parsed && parsed.role === 'admin' && parsed.exp && Date.now() < parsed.exp && role !== 'student') {
+                sessionStorage.setItem('userRole', 'admin');
+                enterDashboard('admin');
+                return;
+            }
+        }
+    } catch (_) {}
+
+    if (role === 'student' && !authRequired) {
+        enterDashboard('student');
     } else {
         showWelcomeScreen();
+        if (authRequired) {
+            openAdminLoginModal();
+            showToast("يجب تسجيل دخول الإدارة أولاً للوصول إلى هذه الصفحة.", "warning");
+        }
     }
 }
 
@@ -215,6 +240,7 @@ function showWelcomeScreen() {
 }
 
 function loginAsStudent() {
+    localStorage.removeItem('center_admin_session');
     sessionStorage.setItem('userRole', 'student');
     enterDashboard('student');
     showToast("مرحباً بك! تم الدخول كطالب لدفع المصروفات.", "info");
@@ -385,6 +411,10 @@ function handleAdminLogin(event) {
     if (username.toLowerCase() === 'admin' && password === 'Admin@1122') {
         closeAdminLoginModal();
         sessionStorage.setItem('userRole', 'admin');
+        localStorage.setItem('center_admin_session', JSON.stringify({
+            role: 'admin',
+            exp: Date.now() + (12 * 60 * 60 * 1000) // صالحة 12 ساعة
+        }));
         enterDashboard('admin');
         showToast("تم تسجيل الدخول بنجاح! مرحباً بالإدارة.", "success");
     } else {
@@ -452,6 +482,7 @@ function enterDashboard(role) {
 
 function logout() {
     sessionStorage.removeItem('userRole');
+    localStorage.removeItem('center_admin_session');
     showWelcomeScreen();
     showToast("تم تسجيل الخروج بنجاح والعودة للرئيسية.", "info");
 }
@@ -1620,31 +1651,40 @@ function resetPaymentForm() {
 
     setDefaultDateTime();
     updateGrades('categorySelect', 'gradeSelect');
+
+    const clearMonthEl = document.getElementById("clearMonthInput");
+    if (clearMonthEl && !clearMonthEl.value) {
+        const now = new Date();
+        clearMonthEl.value = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+    }
 }
 
 async function clearTeacherDues() {
     const tName = document.getElementById("clearTeacherSelect").value;
     const cat = document.getElementById("clearCategorySelect").value;
     const grade = document.getElementById("clearGradeSelect").value;
+    const monthVal = document.getElementById("clearMonthInput") ? document.getElementById("clearMonthInput").value : "";
 
-    if (!tName || !cat || !grade) {
-        showToast("يرجى تحديد المعلم والفئة والصف الدراسي أولاً!", "warning");
+    if (!tName || !cat || !grade || !monthVal) {
+        showToast("يرجى تحديد المعلم والشهر والفئة والصف الدراسي أولاً!", "warning");
         return;
     }
 
-    if (confirm(`تصفير حساب أستاذ/ ${tName} لفرقة ${cat} (الصف ${grade})؟`)) {
+    if (confirm(`تصفير حساب أستاذ/ ${tName} لشهر (${monthVal}) لفرقة ${cat} (الصف ${grade})؟`)) {
         showLoading(true);
         try {
-            await fetch(SCRIPT_URL, {
+            const res = await fetch(SCRIPT_URL, {
                 method: 'POST',
                 body: JSON.stringify({
                     action: "clearDues",
                     teacherName: tName,
                     category: cat,
-                    grade: grade
+                    grade: grade,
+                    month: monthVal
                 })
             });
-            showToast(`تم تصفير حساب أستاذ/ ${tName} للفرقة المحددة!`, "success");
+            const resJson = await res.json().catch(() => null);
+            showToast((resJson && resJson.message) ? resJson.message : `تم تصفير حساب أستاذ/ ${tName} لشهر ${monthVal}!`, "success");
             ["clearTeacherSelect", "clearCategorySelect"].forEach(id => {
                 const el = document.getElementById(id);
                 if (el) el.value = "";

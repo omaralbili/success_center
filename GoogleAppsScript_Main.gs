@@ -7,6 +7,7 @@
 
 // المعرف الخاص بمجلد حفظ إيصالات الدفع على Google Drive
 var FOLDER_ID = "1lgmAFHgA3CcCjsHizYNAn3WgfTJXsKac";
+var MONTH_SEPARATOR_PREFIX = "📅 شهر:";
 
 // قائمة الفئات الدراسية المسموح بها بترتيبها المطلوب للتنسيق
 var VALID_CATEGORIES = [
@@ -124,17 +125,15 @@ function doPost(e) {
 
       let fileUrl = uploadTempReceiptSafely(data.fileBase64, data.mimeType, data.fileName, studentName);
 
-      // شيت المعاملات العام + ترتيب تلقائي
+      // شيت المعاملات العام + فصل الشهور وترتيب تلقائي
       let transSheet = getOrCreateTransactionsSheet(ss);
       transSheet.appendRow([date, studentName, teacherName, category, grade, amount, fileUrl]);
-      sortSheetData(transSheet, 4, 5);
-      formatSheetCells(transSheet);
+      organizeSheetByMonths(transSheet, 4, 5, 6);
 
-      // شيت المعلم الفردي + ترتيب تلقائي
+      // شيت المعلم الفردي + فصل الشهور وترتيب تلقائي
       let tSheet = getOrCreateTeacherSheet(ss, teacherName);
       tSheet.appendRow([date, studentName, category, grade, amount, fileUrl]);
-      sortSheetData(tSheet, 3, 4);
-      formatSheetCells(tSheet);
+      organizeSheetByMonths(tSheet, 3, 4, 5);
 
       return createResponse({ status: "success", message: "تم حفظ بيانات التحصيل بنجاح.", fileUrl: fileUrl });
     }
@@ -209,21 +208,19 @@ function doPost(e) {
         teacherRowsMap[tName].push([dt, sName, cat, grd, amt, fileUrl]);
       }
 
-      // كتابة دفعية للشيت العام + ترتيب تلقائي
+      // كتابة دفعية للشيت العام + فصل الشهور وترتيب تلقائي
       if (newTransRows.length > 0) {
         let startRow = transSheet.getLastRow() + 1;
         transSheet.getRange(startRow, 1, newTransRows.length, 7).setValues(newTransRows);
-        sortSheetData(transSheet, 4, 5);
-        formatSheetCells(transSheet);
+        organizeSheetByMonths(transSheet, 4, 5, 6);
       }
 
-      // كتابة دفعية لكل شيت معلم + ترتيب تلقائي
+      // كتابة دفعية لكل شيت معلم + فصل الشهور وترتيب تلقائي
       for (let tKey in teacherRowsMap) {
         let tSheet = getOrCreateTeacherSheet(ss, tKey);
         let tStartRow = tSheet.getLastRow() + 1;
         tSheet.getRange(tStartRow, 1, teacherRowsMap[tKey].length, 6).setValues(teacherRowsMap[tKey]);
-        sortSheetData(tSheet, 3, 4);
-        formatSheetCells(tSheet);
+        organizeSheetByMonths(tSheet, 3, 4, 5);
       }
 
       let successMsg = "تم حفظ التحصيلات بنجاح (" + allowedTransactions.length + " معلمين)";
@@ -377,13 +374,11 @@ function doPost(e) {
         recordedCount++;
       }
 
-      // إعادة الترتيب وتنسيق الخلايا تلقائياً
-      sortSheetData(transSheet, 4, 5);
-      formatSheetCells(transSheet);
+      // إعادة الترتيب وفصل الشهور وتنسيق الخلايا تلقائياً
+      organizeSheetByMonths(transSheet, 4, 5, 6);
       for (let tKey in touchedTeacherSheets) {
         if (touchedTeacherSheets.hasOwnProperty(tKey)) {
-          sortSheetData(touchedTeacherSheets[tKey], 3, 4);
-          formatSheetCells(touchedTeacherSheets[tKey]);
+          organizeSheetByMonths(touchedTeacherSheets[tKey], 3, 4, 5);
         }
       }
 
@@ -446,12 +441,13 @@ function doPost(e) {
     }
 
     // ---------------------------------------------------------
-    // 4. تصفية حساب معلم (تصفير مبالغ فرقة معينة)
+    // 4. تصفية حساب معلم (تصفير مبالغ فرقة وشهر معين)
     // ---------------------------------------------------------
     if (action === "clearDues") {
       let teacherName = (data.teacherName || "").toString().trim();
       let category    = (data.category || "").toString().trim();
       let grade       = (data.grade || "").toString().trim();
+      let targetMonth = (data.month || "").toString().trim(); // YYYY-MM
 
       if (!teacherName || !category || !grade) {
         return createResponse({ status: "error", message: "يجب تحديد المعلم والفئة والصف لإتمام التصفية." });
@@ -465,11 +461,14 @@ function doPost(e) {
         let changedTrans = false;
 
         for (let i = 0; i < tData.length; i++) {
+          if (isMonthSeparatorRow(tData[i])) continue;
+          let rowDate     = tData[i][0];
           let rowTeacher  = (tData[i][2] || "").toString().trim();
           let rowCategory = (tData[i][3] || "").toString().trim();
           let rowGrade    = (tData[i][4] || "").toString().trim();
 
           if (rowTeacher === teacherName && rowCategory === category && rowGrade === grade) {
+            if (targetMonth && extractYearMonth(rowDate, false) !== targetMonth) continue;
             tData[i][5] = 0;
             clearedCount++;
             changedTrans = true;
@@ -478,6 +477,7 @@ function doPost(e) {
 
         if (changedTrans) {
           tRange.setValues(tData);
+          organizeSheetByMonths(transSheet, 4, 5);
         }
       }
 
@@ -488,10 +488,13 @@ function doPost(e) {
         let changedPersonal = false;
 
         for (let j = 0; j < pData.length; j++) {
+          if (isMonthSeparatorRow(pData[j])) continue;
+          let pDate     = pData[j][0];
           let pCategory = (pData[j][2] || "").toString().trim();
           let pGrade    = (pData[j][3] || "").toString().trim();
 
           if (pCategory === category && pGrade === grade) {
+            if (targetMonth && extractYearMonth(pDate, false) !== targetMonth) continue;
             pData[j][4] = 0;
             changedPersonal = true;
           }
@@ -499,12 +502,16 @@ function doPost(e) {
 
         if (changedPersonal) {
           pRange.setValues(pData);
+          organizeSheetByMonths(teacherPersonalSheet, 3, 4);
         }
       }
 
+      let monthLabel = targetMonth ? (" لشهر " + targetMonth) : " (كل الشهور)";
+      logAuditAction(ss, "تصفية حساب معلم", "المعلم: " + teacherName + " | الفرقة: " + category + " (" + grade + ")" + monthLabel + " | السجلات المصفّرة: " + clearedCount);
+
       return createResponse({
         status: "success",
-        message: "تم تصفية حساب أستاذ/ " + teacherName + " لفرقة " + category + " (" + grade + ") — " + clearedCount + " سجل تم تصفيره."
+        message: "تم تصفية حساب أستاذ/ " + teacherName + " لفرقة " + category + " (" + grade + ")" + monthLabel + " — " + clearedCount + " سجل تم تصفيره."
       });
     }
 
@@ -573,6 +580,7 @@ function doPost(e) {
         let transValues = transRange.getValues();
 
         for (let i = transValues.length - 1; i >= 1; i--) {
+          if (isMonthSeparatorRow(transValues[i])) continue;
           let rDateVal = transValues[i][0];
           let rStudent = normalizeArabic(transValues[i][1]);
           let rTeacher = normalizeArabic(transValues[i][2]);
@@ -605,6 +613,7 @@ function doPost(e) {
         let pValues = pRange.getValues();
 
         for (let j = pValues.length - 1; j >= 1; j--) {
+          if (isMonthSeparatorRow(pValues[j])) continue;
           let pDateVal = pValues[j][0];
           let pStudent = normalizeArabic(pValues[j][1]);
           let pCat     = (pValues[j][2] || "").toString().trim();
@@ -630,6 +639,8 @@ function doPost(e) {
       }
 
       if (deletedFromTrans || deletedFromTeacher) {
+        if (deletedFromTrans && transSheet) organizeSheetByMonths(transSheet, 4, 5, 6);
+        if (deletedFromTeacher && personalSheet) organizeSheetByMonths(personalSheet, 3, 4, 5);
         logAuditAction(ss, "حذف دفعة تحصيل", "الطالب: " + studentName + " | المعلم: " + teacherName + " | المبلغ: " + (isNaN(targetAmt) ? "-" : targetAmt) + " | التاريخ: " + (dateStr || "-"));
         return createResponse({
           status: "success",
@@ -739,6 +750,7 @@ function doGet(e) {
 
       for (let i = 0; i < values.length; i++) {
         let row = values[i];
+        if (isMonthSeparatorRow(row)) continue;
         let sName = row[1] ? row[1].toString().trim() : "";
         let tName = row[2] ? row[2].toString().trim() : "";
         if (!sName && !tName) continue;
@@ -1015,6 +1027,143 @@ function uploadReceiptSafely(base64Data, mimeType, fileName, studentName) {
   }
 }
 
+function isMonthSeparatorRow(row) {
+  if (!row || !row[0]) return false;
+  return row[0].toString().indexOf(MONTH_SEPARATOR_PREFIX) === 0;
+}
+
+function getArabicMonthName(ym) {
+  var monthsAr = {
+    "01": "يناير", "02": "فبراير", "03": "مارس", "04": "أبريل",
+    "05": "مايو", "06": "يونيو", "07": "يوليو", "08": "أغسطس",
+    "09": "سبتمبر", "10": "أكتوبر", "11": "نوفمبر", "12": "ديسمبر"
+  };
+  var parts = (ym || "").split("-");
+  if (parts.length === 2 && monthsAr[parts[1]]) {
+    return monthsAr[parts[1]] + " " + parts[0];
+  }
+  return ym;
+}
+
+/**
+ * فصل الشهور داخل الشيت (المجمع أو شيت المعلم) باستخدام فاصل لوني فقط بدون أي نصوص
+ * مع تلوين متناوب للشهور وترتيب كل شهر حسب الفئة والصف
+ */
+function organizeSheetByMonths(sheet, catCol, gradeCol) {
+  if (!sheet) return;
+  var lastRow = sheet.getLastRow();
+  if (lastRow <= 1) return;
+
+  var lastCol = sheet.getLastColumn();
+  if (lastCol < 1 || catCol > lastCol || gradeCol > lastCol) return;
+
+  var range = sheet.getRange(2, 1, lastRow - 1, lastCol);
+  var rawValues = range.getValues();
+
+  // 1. استبعاد صفوف الفواصل القديمة (النصية أو الفارغة)
+  var dataRows = [];
+  for (var i = 0; i < rawValues.length; i++) {
+    var r = rawValues[i];
+    if (isMonthSeparatorRow(r)) continue;
+    if (!r[0] && !r[1]) continue;
+    dataRows.push(r);
+  }
+
+  if (dataRows.length === 0) {
+    if (lastRow > 1) {
+      sheet.deleteRows(2, lastRow - 1);
+    }
+    return;
+  }
+
+  // 2. تجميع الصفوف حسب الشهر (YYYY-MM)
+  var monthGroups = {};
+  for (var j = 0; j < dataRows.length; j++) {
+    var row = dataRows[j];
+    var ym = extractYearMonth(row[0], false) || "غير محدد";
+    if (!monthGroups[ym]) monthGroups[ym] = [];
+    monthGroups[ym].push(row);
+  }
+
+  // 3. ترتيب الشهور من الأحدث للأقدم
+  var monthKeys = Object.keys(monthGroups).sort().reverse();
+
+  // ألوان خلفية هادئة متناوبة لتمييز كل شهر عن الآخر
+  var monthBgPalette = ["#ffffff", "#eff6ff", "#f0fdf4", "#fefce8"];
+
+  // 4. بناء المصفوفة النهائية مع صف فاصل لوني فارغ بين الشهور
+  var finalRows = [];
+  var rowColors = [];
+  var separatorSheetRows = [];
+
+  for (var m = 0; m < monthKeys.length; m++) {
+    var mk = monthKeys[m];
+    var groupRows = monthGroups[mk];
+    var bgColor = monthBgPalette[m % monthBgPalette.length];
+
+    // ترتيب صفوف الشهر حسب الفئة والصف
+    groupRows.sort(function(a, b) {
+      var catA = (a[catCol - 1] || "").toString().trim();
+      var catB = (b[catCol - 1] || "").toString().trim();
+      var indexA = VALID_CATEGORIES.indexOf(catA);
+      var indexB = VALID_CATEGORIES.indexOf(catB);
+      if (indexA === -1) indexA = 999;
+      if (indexB === -1) indexB = 999;
+      if (indexA !== indexB) return indexA - indexB;
+
+      var gradeA = (a[gradeCol - 1] || "").toString().trim();
+      var gradeB = (b[gradeCol - 1] || "").toString().trim();
+      var gradeOrderList = GRADE_ORDERS[catA] || [];
+      var gradeIndexA = gradeOrderList.indexOf(gradeA);
+      var gradeIndexB = gradeOrderList.indexOf(gradeB);
+      if (gradeIndexA === -1) gradeIndexA = 999;
+      if (gradeIndexB === -1) gradeIndexB = 999;
+      return gradeIndexA - gradeIndexB;
+    });
+
+    // إضافة صف فاصل لوني فارغ تماماً بين الشهور (بدءاً من الشهر الثاني)
+    if (m > 0) {
+      var sepRow = [];
+      var sepColorRow = [];
+      for (var c = 0; c < lastCol; c++) {
+        sepRow.push("");
+        sepColorRow.push("#1e3a8a"); // شريط فاصل لوني واضح بين الشهور
+      }
+      finalRows.push(sepRow);
+      rowColors.push(sepColorRow);
+      separatorSheetRows.push(finalRows.length + 1);
+    }
+
+    for (var g = 0; g < groupRows.length; g++) {
+      finalRows.push(groupRows[g]);
+      var dataColorRow = [];
+      for (var dc = 0; dc < lastCol; dc++) dataColorRow.push(bgColor);
+      rowColors.push(dataColorRow);
+    }
+  }
+
+  // 5. كتابة البيانات وتنظيف أي صفوف زائدة
+  var oldDataRowsCount = lastRow - 1;
+  if (oldDataRowsCount > finalRows.length) {
+    sheet.deleteRows(2 + finalRows.length, oldDataRowsCount - finalRows.length);
+  }
+
+  var writeRange = sheet.getRange(2, 1, finalRows.length, lastCol);
+  writeRange.setValues(finalRows);
+  writeRange.setBackgrounds(rowColors);
+  writeRange.setFontColor("#0f172a");
+  writeRange.setFontWeight("normal");
+  writeRange.setWrap(true);
+  writeRange.setHorizontalAlignment("center");
+  writeRange.setVerticalAlignment("middle");
+
+  // ضبط ارتفاع الصفوف: البيانات عادي والفاصل اللوني شريط رفيع أنيق
+  sheet.setRowHeights(2, finalRows.length, 26);
+  for (var s = 0; s < separatorSheetRows.length; s++) {
+    sheet.setRowHeight(separatorSheetRows[s], 10);
+  }
+}
+
 /**
  * دالة الترتيب المخصصة حسب الفئة والصف مع حماية الحدود
  */
@@ -1171,6 +1320,7 @@ function checkExistingPayment(ss, studentName, teacherName, dateStr, category, g
   var lastCol = Math.max(transSheet.getLastColumn(), 5);
   var vals = transSheet.getRange(2, 1, transSheet.getLastRow() - 1, lastCol).getValues();
   for (var i = 0; i < vals.length; i++) {
+    if (isMonthSeparatorRow(vals[i])) continue;
     var rowDate = vals[i][0];
     var rowStudent = vals[i][1];
     var rowTeacher = vals[i][2];
@@ -1243,45 +1393,6 @@ function compareDatesFlexible(sheetDate, targetDateStr) {
   var sDate = sheetDate.toString().trim();
   var tDate = targetDateStr.toString().trim();
   return sDate.indexOf(tDate) !== -1 || tDate.indexOf(sDate) !== -1;
-}
-
-// =========================================================
-// كود الزرار — ترتيب جميع التبويبات يدوياً بضغطة واحدة
-// (قم بربط الزرار في الشيت باسم الدالة: sortAllSheetsManual)
-// =========================================================
-function sortAllSheetsManual() {
-  var ss = SpreadsheetApp.getActiveSpreadsheet();
-  var sheets = ss.getSheets();
-
-  for (var i = 0; i < sheets.length; i++) {
-    var sheet = sheets[i];
-    var name = sheet.getName();
-
-    // تخطي شيت قائمة المعلمين لأنه يحتوي على عمود واحد فقط
-    if (name === "Teachers") continue;
-
-    if (name === "Transactions") {
-      // في الشيت العام: الفئة عمود 4، الصف عمود 5
-      sortSheetData(sheet, 4, 5);
-      formatSheetCells(sheet);
-    } else if (name === "العمليات المعلقة") {
-      // في العمليات المعلقة: الفئة عمود 5، الصف عمود 6
-      sortSheetData(sheet, 5, 6);
-      formatSheetCells(sheet);
-    } else {
-      // في شيتات المعلمين الفردية فقط (التحقق من ترويسة الشيت لتجنب العبث بأي شيتات أخرى)
-      if (sheet.getLastColumn() >= 6) {
-        var h1 = (sheet.getRange(1, 1).getValue() || "").toString().trim();
-        var h2 = (sheet.getRange(1, 2).getValue() || "").toString().trim();
-        if (h1 === "التاريخ" && h2 === "اسم الطالب") {
-          sortSheetData(sheet, 3, 4);
-          formatSheetCells(sheet);
-        }
-      }
-    }
-  }
-
-  ss.toast("تم ترتيب جميع تبويبات الشيت بنجاح حسب الفئات والصفوف.", "تم الترتيب ✅", 4);
 }
 
 // =========================================================

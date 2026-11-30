@@ -8,6 +8,35 @@
 (function () {
     'use strict';
 
+    // ── 0. حماية صفحات الإدارة من الدخول المباشر عبر الرابط (Vercel / Direct URL) ──
+    var _adminPages = [
+        'dashboard', 'expenses', 'pending-payments', 'daily-reports',
+        'students', 'student-inquiry', 'attendance', 'qr-display'
+    ];
+    var _path = (window.location.pathname || '').toLowerCase();
+    var _fileName = _path.split('/').pop().replace(/\.html$/, '');
+
+    function _hasValidAdminSession() {
+        try {
+            if (sessionStorage.getItem('userRole') === 'admin') return true;
+            var raw = localStorage.getItem('center_admin_session');
+            if (!raw) return false;
+            var parsed = JSON.parse(raw);
+            if (parsed && parsed.role === 'admin' && parsed.exp && Date.now() < parsed.exp) {
+                return true;
+            }
+            localStorage.removeItem('center_admin_session');
+        } catch (e) {}
+        return false;
+    }
+
+    if (_adminPages.indexOf(_fileName) !== -1 && !_hasValidAdminSession()) {
+        document.documentElement.style.display = 'none';
+        try { if (window.stop) window.stop(); } catch (e) {}
+        window.location.replace('index.html?auth=required');
+        return;
+    }
+
     // ── كشف نوع الجهاز ───────────────────────────────
     // الموبايل والتابلت بيكون فيهم touch events
     var _isMobile = (

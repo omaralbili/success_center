@@ -460,12 +460,20 @@
 
     <!-- 4. قسم تصفية الحسابات (خاص بالإدارة فقط) -->
     <div id="sectionClearDues" class="section warning admin-only">
-        <h2><i class="fa-solid fa-calculator" style="color: #f59e0b;"></i> تصفية حساب معلم (تصفير مبالغ فرقة)</h2>
+        <h2><i class="fa-solid fa-calculator" style="color: #f59e0b;"></i> تصفية حساب معلم (تصفير مبالغ فرقة وشهر محدد)</h2>
         
-        <label><i class="fa-solid fa-chalkboard-user"></i> المعلم:</label>
-        <select id="clearTeacherSelect">
-            <option value="">-- اختر المعلم --</option>
-        </select>
+        <div class="grid-2">
+            <div>
+                <label><i class="fa-solid fa-chalkboard-user"></i> المعلم:</label>
+                <select id="clearTeacherSelect">
+                    <option value="">-- اختر المعلم --</option>
+                </select>
+            </div>
+            <div>
+                <label><i class="fa-solid fa-calendar-check"></i> شهر التصفية (الذي استلمه المعلم):</label>
+                <input type="month" id="clearMonthInput">
+            </div>
+        </div>
 
         <div class="grid-2">
             <div>
