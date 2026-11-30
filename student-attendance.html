@@ -250,6 +250,10 @@
                     <i class="fa-solid fa-shield-check"></i>
                     <span>رمز QR معتمد وصالح من شاشة السنتر</span>
                 </div>
+                <div id="qrCountdownBox" style="margin-top: 10px; display: inline-flex; align-items: center; gap: 8px; padding: 6px 14px; border-radius: 10px; background: rgba(245, 158, 11, 0.12); border: 1px solid rgba(245, 158, 11, 0.35); color: #b45309; font-size: 13px; font-weight: 800;">
+                    <i class="fa-solid fa-hourglass-half"></i>
+                    <span>صلاحية التسجيل: <strong id="qrCountdownTimer">50</strong> ثانية</span>
+                </div>
             </div>
 
             <form id="studentAttForm" onsubmit="handleStudentAttSubmit(event)">
@@ -374,62 +378,129 @@
 
         let allStudentsList = [];
         let allTeachersList = [];
+        let _activeQrToken = "";
+        let _countdownInterval = null;
+        let _fullscreenActivated = false;
 
-        // ── التحقق من صحة التوكن الزمني ──
+        // تفعيل وضع ملء الشاشة لمنع نسخ الرابط أو التبديل أثناء تسجيل الحضور
+        function enterSecureFullscreen() {
+            if (_fullscreenActivated) return;
+            try {
+                const docEl = document.documentElement;
+                const reqFs = docEl.requestFullscreen || docEl.webkitRequestFullscreen || docEl.msRequestFullscreen;
+                if (reqFs && !document.fullscreenElement && !document.webkitFullscreenElement) {
+                    const p = reqFs.call(docEl);
+                    if (p && typeof p.then === 'function') {
+                        p.then(() => { _fullscreenActivated = true; }).catch(() => {});
+                    } else {
+                        _fullscreenActivated = true;
+                    }
+                }
+            } catch (_) {}
+        }
+
+        function exitSecureFullscreen() {
+            try {
+                const exitFs = document.exitFullscreen || document.webkitExitFullscreen || document.msExitFullscreen;
+                if (exitFs && (document.fullscreenElement || document.webkitFullscreenElement)) {
+                    exitFs.call(document).catch(() => {});
+                }
+            } catch (_) {}
+        }
+
+        function startTokenCountdown(initialSeconds) {
+            clearInterval(_countdownInterval);
+            let remaining = Math.max(1, Math.floor(initialSeconds));
+            const timerEl = document.getElementById("qrCountdownTimer");
+            const boxEl = document.getElementById("qrCountdownBox");
+            if (timerEl) timerEl.textContent = remaining;
+
+            _countdownInterval = setInterval(() => {
+                remaining--;
+                if (timerEl) timerEl.textContent = Math.max(0, remaining);
+                if (remaining <= 15 && boxEl) {
+                    boxEl.style.background = "rgba(239, 68, 68, 0.14)";
+                    boxEl.style.borderColor = "rgba(239, 68, 68, 0.4)";
+                    boxEl.style.color = "#dc2626";
+                }
+                if (remaining <= 0) {
+                    clearInterval(_countdownInterval);
+                    _activeQrToken = "";
+                    exitSecureFullscreen();
+                    showView("viewExpired");
+                }
+            }, 1000);
+        }
+
+        // ── التحقق من صحة التوكن الزمني وإخفاؤه فوراً من الرابط ──
         function verifyToken() {
             const urlParams = new URLSearchParams(window.location.search);
-            const token = urlParams.get('token');
-            const tsParam = urlParams.get('t') || urlParams.get('ts');
+            let token = urlParams.get('token') || sessionStorage.getItem('qr_pending_token') || "";
+            let tsParam = urlParams.get('t') || urlParams.get('ts') || sessionStorage.getItem('qr_pending_ts') || "";
 
-            // إذا دخل الطالب بدون توكن، نسمح له بالتسجيل اليدوي مع تنبيه
-            if (!token) {
-                const badge = document.getElementById("qrBadge");
-                if (badge) {
-                    badge.innerHTML = '<i class="fa-solid fa-pen-to-square"></i> <span>تسجيل حضور مباشر</span>';
-                    badge.style.color = '#6366f1';
-                    badge.style.background = 'rgba(99, 102, 241, 0.12)';
-                    badge.style.borderColor = 'rgba(99, 102, 241, 0.25)';
+            // مسح التوكن من sessionStorage ومن شريط العنوان فوراً حتى لا يستطيع الطالب نسخه أو مشاركته
+            try {
+                sessionStorage.removeItem('qr_pending_token');
+                sessionStorage.removeItem('qr_pending_ts');
+                if (window.location.search) {
+                    window.history.replaceState({}, document.title, window.location.pathname);
                 }
-                showView("viewForm");
-                return true;
+            } catch (_) {}
+
+            // منع التسجيل نهائياً بدون رمز QR صالح
+            if (!token) {
+                showView("viewExpired");
+                return false;
             }
 
-            // فحص التوكن المحفوظ في السنتر أو الزمن
+            // فحص التوكن المحفوظ في السنتر أو الزمن (مهلة صارمة 50 ثانية فقط)
             let isValid = false;
+            let remainingSeconds = 50;
             const now = Date.now();
+            const MAX_AGE_MS = 50000;
 
-            // فحص التوكن الحالي والتوكنات النشطة المخزنة
             try {
-                const activeTokensStr = localStorage.getItem('center_active_qr_tokens');
-                if (activeTokensStr) {
-                    const activeTokens = JSON.parse(activeTokensStr);
-                    if (Array.isArray(activeTokens) && activeTokens.includes(token)) {
+                const decoded = atob(token);
+                const parts = decoded.split('_');
+                const tokenTime = parseInt(parts[0], 10);
+                if (!isNaN(tokenTime)) {
+                    const age = now - tokenTime;
+                    if (age >= -5000 && age <= MAX_AGE_MS) {
                         isValid = true;
+                        remainingSeconds = Math.max(10, Math.ceil((MAX_AGE_MS - Math.max(0, age)) / 1000));
                     }
                 }
             } catch (_) {}
 
-            // فحص الزمن المشفر في التوكن (سماحية حتى 120 ثانية لمراعاة وقت ملء البيانات)
+            if (!isValid && tsParam) {
+                const t = parseInt(tsParam, 10);
+                if (!isNaN(t)) {
+                    const age = now - t;
+                    if (age >= -5000 && age <= MAX_AGE_MS) {
+                        isValid = true;
+                        remainingSeconds = Math.max(10, Math.ceil((MAX_AGE_MS - Math.max(0, age)) / 1000));
+                    }
+                }
+            }
+
+            // التوكن النشط المخزن محلياً على نفس الجهاز (في حال لم يكن مشفراً بالزمن)
             if (!isValid) {
                 try {
-                    const decoded = atob(token);
-                    const parts = decoded.split('_');
-                    const tokenTime = parseInt(parts[0], 10);
-                    if (!isNaN(tokenTime) && (now - tokenTime) <= 120000) { // 120 ثانية سماحية
-                        isValid = true;
+                    const activeTokensStr = localStorage.getItem('center_active_qr_tokens');
+                    if (activeTokensStr) {
+                        const activeTokens = JSON.parse(activeTokensStr);
+                        if (Array.isArray(activeTokens) && activeTokens.includes(token)) {
+                            isValid = true;
+                        }
                     }
                 } catch (_) {}
             }
 
-            if (!isValid && tsParam) {
-                const t = parseInt(tsParam, 10);
-                if (!isNaN(t) && (now - t) <= 120000) {
-                    isValid = true;
-                }
-            }
-
             if (isValid) {
+                _activeQrToken = token;
                 showView("viewForm");
+                startTokenCountdown(remainingSeconds);
+                enterSecureFullscreen();
                 return true;
             } else {
                 showView("viewExpired");
@@ -598,8 +669,13 @@
                 return;
             }
 
+            if (!_activeQrToken) {
+                showView("viewExpired");
+                return;
+            }
+
             const now = new Date();
-            const dateStr = now.toISOString().split('T')[0];
+            const dateStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
             const timeStr = now.toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' });
 
             btn.disabled = true;
@@ -616,7 +692,8 @@
                 status: "حاضر",
                 note: note ? (note + " [QR]") : "[سجل عبر QR]",
                 timestamp: now.toISOString(),
-                source: "student_qr"
+                source: "student_qr",
+                qrToken: _activeQrToken
             };
 
             // 1. الإرسال الفوري عبر BroadcastChannel للسنتر
@@ -644,7 +721,11 @@
                 console.warn("Server sync error (saved locally):", err);
             }
 
-            // عرض شاشة النجاح
+            // عرض شاشة النجاح وإيقاف العداد والخروج من وضع ملء الشاشة
+            clearInterval(_countdownInterval);
+            _activeQrToken = "";
+            exitSecureFullscreen();
+
             document.getElementById("resStudentName").textContent = studentName;
             document.getElementById("resTeacherName").textContent = `أ/ ${teacher}`;
             document.getElementById("resGradeInfo").textContent = `${category} - الصف ${grade}`;
@@ -658,6 +739,19 @@
             loadTeachers();
             loadStudentsDb();
             setupStudentAutocomplete();
+
+            // تفعيل ملء الشاشة عند أول لمسة أو تفاعل من الطالب داخل النموذج (المطلوب في متصفحات الهواتف)
+            const formEl = document.getElementById("studentAttForm");
+            if (formEl) {
+                ['focusin', 'touchstart', 'click'].forEach(evt => {
+                    formEl.addEventListener(evt, enterSecureFullscreen, { passive: true });
+                });
+            }
+
+            // منع نسخ أو قص الروابط والنصوص داخل صفحة حضور الطالب
+            ['copy', 'cut', 'contextmenu'].forEach(evt => {
+                document.addEventListener(evt, e => e.preventDefault());
+            });
         });
     </script>
 </body>

@@ -1,17 +1,15 @@
 /**
  * ==============================================================================
- * كود Google Apps Script — نظام تسجيل الحضور والغياب
- * الشيت: يُنشئ تلقائياً Tab باسم "الحضور والغياب"
- * مع حماية LockService لمنع تداخل البيانات عند التزامن
- * ==============================================================================
- *
- * خطوات الاستخدام:
- * 1. افتح Google Sheets جديد (أو الموجود لديك)
- * 2. Tools → Apps Script → الصق الكود كله هنا
- * 3. Deploy → New Deployment → Web App → Anyone
- * 4. انسخ الرابط وضعه في attendance.js في متغير ATT_SCRIPT_URL
+ * كود Google Apps Script — نظام تسجيل الحضور والغياب المتطور
+ * الميزات:
+ * 1. شيت رئيسي ("الحضور والغياب") + تبويب مستقل تلقائي لكل معلم.
+ * 2. منع تكرار تسجيل نفس الطالب لنفس المعلم في نفس اليوم (مع تطبيع الأسماء العربية).
+ * 3. ترتيب تلقائي ذكي: التاريخ (الأحدث أولاً) -> الفئة الدراسية -> الصف (بما فيها تأسيس).
+ * 4. تلوين تلقائي لحالة الحضور (أخضر فاتح للحاضر / أحمر فاتح للغائب).
+ * 5. معالجة دقيقة لكائنات التاريخ والوقت عند القراءة (doGet) وتزامن التعديل والحذف.
  * ==============================================================================
  */
+/* global SpreadsheetApp, Utilities, LockService, ContentService */
 
 var ATT_SHEET_NAME = "الحضور والغياب";
 var ATT_HEADERS    = [
@@ -20,42 +18,92 @@ var ATT_HEADERS    = [
     "التاريخ", "الوقت", "الحالة", "ملاحظة", "وقت التسجيل"
 ];
 
+// أوزان الترتيب للفئة الدراسية (العمود D)
+var CATEGORY_ORDER = {
+    "ابتدائي": 1,
+    "ابتدائي لغات": 2,
+    "اعدادي": 3,
+    "إعدادي": 3,
+    "اعدادي لغات": 4,
+    "إعدادي لغات": 4,
+    "ثانوي": 5,
+    "ثانوي لغات": 6
+};
+
+// أوزان الترتيب للصفوف الدراسية (العمود E) شاملاً صف "تأسيس"
+var GRADE_ORDER = {
+    "تأسيس": 0, "تاسيس": 0,
+    "الأول": 1, "الاول": 1, 1: 1,
+    "الثاني": 2, "الثانى": 2, 2: 2,
+    "الثالث": 3, 3: 3,
+    "الرابع": 4, 4: 4,
+    "الخامس": 5, 5: 5,
+    "السادس": 6, 6: 6
+};
+
 // ===================================================================
 // doPost — إضافة / تعديل / حذف
 // ===================================================================
 function doPost(e) {
-
-    // ✅ قفل لمنع التداخل عند التزامن
     var lock = LockService.getScriptLock();
+    var hasLock = false;
     try {
-        lock.waitLock(15000);
-    } catch (lockErr) {
-        return responseJSON({ status: "error", message: "الخادم مشغول، يرجى إعادة المحاولة." });
-    }
+        hasLock = lock.tryLock(15000);
+        if (!hasLock) {
+            return responseJSON({ status: "error", message: "الخادم مشغول حالياً، يرجى إعادة المحاولة." });
+        }
 
-    try {
+        if (!e || !e.postData || !e.postData.contents) {
+            return responseJSON({ status: "error", message: "لا توجد بيانات مرسلة." });
+        }
+
         var ss     = SpreadsheetApp.getActiveSpreadsheet();
-        var sheet  = getOrCreateAttSheet(ss);
+        var tz     = ss.getSpreadsheetTimeZone() || "GMT+2";
+        var sheet  = getOrCreateAttSheet(ss, ATT_SHEET_NAME);
         var data   = JSON.parse(e.postData.contents);
         var action = (data.action || "").toString().trim();
 
         // ─────────────────────────────────────────────
-        // 1. إضافة سجل حضور جديد
+        // 1. إضافة سجل حضور جديد (مع منع التكرار في نفس اليوم)
         // ─────────────────────────────────────────────
         if (action === "addAttendance") {
-            var newId = generateId();
-            sheet.appendRow([
-                newId,
-                (data.studentName || "").toString().trim(),
-                (data.teacher     || "").toString().trim(),
-                (data.category    || "").toString().trim(),
-                (data.grade       || "").toString().trim(),
-                (data.date        || "").toString().trim(),
-                (data.time        || "").toString().trim(),
-                (data.status      || "حاضر").toString().trim(),
-                (data.note        || "").toString().trim(),
-                new Date().toLocaleString("ar-EG")
-            ]);
+            var sName = (data.studentName || "").toString().trim();
+            var tName = (data.teacher     || "").toString().trim();
+            var cat   = (data.category    || "").toString().trim();
+            var grd   = (data.grade       || "").toString().trim();
+            var dtStr = (data.date        || Utilities.formatDate(new Date(), tz, "yyyy-MM-dd")).toString().trim();
+            var tmStr = (data.time        || "").toString().trim();
+            var stat  = (data.status      || "حاضر").toString().trim();
+            var note  = (data.note        || "").toString().trim();
+
+            if (!sName || !tName) {
+                return responseJSON({ status: "error", message: "اسم الطالب والمعلم مطلوبان." });
+            }
+
+            // فحص منع تكرار تسجيل نفس الطالب لنفس المعلم في نفس اليوم
+            if (isDuplicateAttendanceToday(sheet, sName, tName, dtStr, tz)) {
+                return responseJSON({
+                    status: "success",
+                    message: "تم تسجيل حضور الطالب (" + sName + ") مسبقاً اليوم لدى أ/ " + tName + ".",
+                    duplicatePrevented: true
+                });
+            }
+
+            var newId = generateId(tz);
+            var nowFormatted = Utilities.formatDate(new Date(), tz, "yyyy-MM-dd HH:mm:ss");
+            var rowData = [newId, sName, tName, cat, grd, dtStr, tmStr, stat, note, nowFormatted];
+
+            // إضافة للشيت الرئيسي وترتيبه وتلوينه
+            sheet.appendRow(rowData);
+            sortAndStyleSheet(sheet, tz);
+
+            // ترحيل البيانات لتبويب المعلم وتطبيق الترتيب والتلوين عليه
+            var safeTeacherTab = sanitizeSheetName(tName);
+            if (safeTeacherTab && safeTeacherTab !== ATT_SHEET_NAME) {
+                var teacherSheet = getOrCreateAttSheet(ss, safeTeacherTab);
+                teacherSheet.appendRow(rowData);
+                sortAndStyleSheet(teacherSheet, tz);
+            }
 
             return responseJSON({
                 status:  "success",
@@ -65,30 +113,46 @@ function doPost(e) {
         }
 
         // ─────────────────────────────────────────────
-        // 2. تعديل سجل موجود بواسطة rowId
+        // 2. تعديل سجل موجود بواسطة rowId (مع دعم تغيير المعلم)
         // ─────────────────────────────────────────────
         if (action === "updateAttendance") {
-            var rowId  = (data.rowId || "").toString().trim();
-            var values = sheet.getDataRange().getValues();
-            var updated = false;
+            var rowId   = (data.rowId || "").toString().trim();
+            var newTeacher = (data.teacher || "").toString().trim();
+            var oldTeacher = findTeacherByRowId(sheet, rowId);
 
-            for (var i = 1; i < values.length; i++) {
-                if (values[i][0].toString() === rowId) {
-                    sheet.getRange(i + 1, 1, 1, 10).setValues([[
+            var updated = updateRowInSheet(sheet, rowId, data, tz);
+            if (updated) {
+                sortAndStyleSheet(sheet, tz);
+            }
+
+            var safeOldTab = sanitizeSheetName(oldTeacher);
+            var safeNewTab = sanitizeSheetName(newTeacher);
+
+            // إذا تغيّر المعلم: نحذف السجل من تبويب المعلم القديم ونضيفه للجديد
+            if (safeOldTab && safeOldTab !== safeNewTab && safeOldTab !== ATT_SHEET_NAME) {
+                var oldSheet = ss.getSheetByName(safeOldTab);
+                if (oldSheet) deleteRowFromSheet(oldSheet, rowId);
+            }
+
+            if (safeNewTab && safeNewTab !== ATT_SHEET_NAME) {
+                var targetTeacherSheet = getOrCreateAttSheet(ss, safeNewTab);
+                var updatedInTeacher = updateRowInSheet(targetTeacherSheet, rowId, data, tz);
+                if (!updatedInTeacher) {
+                    var nowFmt = Utilities.formatDate(new Date(), tz, "yyyy-MM-dd HH:mm:ss");
+                    targetTeacherSheet.appendRow([
                         rowId,
                         (data.studentName || "").toString().trim(),
-                        (data.teacher     || "").toString().trim(),
+                        newTeacher,
                         (data.category    || "").toString().trim(),
                         (data.grade       || "").toString().trim(),
                         (data.date        || "").toString().trim(),
                         (data.time        || "").toString().trim(),
                         (data.status      || "حاضر").toString().trim(),
                         (data.note        || "").toString().trim(),
-                        new Date().toLocaleString("ar-EG")
-                    ]]);
-                    updated = true;
-                    break;
+                        nowFmt
+                    ]);
                 }
+                sortAndStyleSheet(targetTeacherSheet, tz);
             }
 
             return responseJSON({
@@ -98,18 +162,16 @@ function doPost(e) {
         }
 
         // ─────────────────────────────────────────────
-        // 3. حذف سجل بواسطة rowId
+        // 3. حذف سجل بواسطة rowId من الشيت الرئيسي وشيتات المعلمين
         // ─────────────────────────────────────────────
         if (action === "deleteAttendance") {
-            var rowId  = (data.rowId || "").toString().trim();
-            var values = sheet.getDataRange().getValues();
-            var deleted = false;
+            var delRowId = (data.rowId || "").toString().trim();
+            var deleted  = deleteRowFromSheet(sheet, delRowId);
 
-            for (var i = values.length - 1; i >= 1; i--) {
-                if (values[i][0].toString() === rowId) {
-                    sheet.deleteRow(i + 1);
-                    deleted = true;
-                    break;
+            var sheets = ss.getSheets();
+            for (var s = 0; s < sheets.length; s++) {
+                if (sheets[s].getName() !== ATT_SHEET_NAME) {
+                    deleteRowFromSheet(sheets[s], delRowId);
                 }
             }
 
@@ -119,45 +181,51 @@ function doPost(e) {
             });
         }
 
-        return responseJSON({ status: "success", message: "تم تنفيذ الإجراء." });
+        return responseJSON({ status: "error", message: "إجراء غير معروف: " + action });
 
     } catch (err) {
         return responseJSON({ status: "error", message: err.toString() });
     } finally {
-        lock.releaseLock();
+        if (hasLock) {
+            try { lock.releaseLock(); } catch (e) {}
+        }
     }
 }
 
 // ===================================================================
-// doGet — جلب كل سجلات الحضور
+// doGet — جلب كل سجلات الحضور بتنسيق تاريخ ووقت مضبوط
 // ===================================================================
 function doGet(e) {
     try {
         var action = (e && e.parameter && e.parameter.action) ? e.parameter.action : "getAttendance";
 
         if (action === "getAttendance") {
-            var ss     = SpreadsheetApp.getActiveSpreadsheet();
-            var sheet  = ss.getSheetByName(ATT_SHEET_NAME);
+            var ss    = SpreadsheetApp.getActiveSpreadsheet();
+            var tz    = ss.getSpreadsheetTimeZone() || "GMT+2";
+            var sheet = ss.getSheetByName(ATT_SHEET_NAME);
 
-            if (!sheet) return responseJSON({ status: "success", records: [] });
+            if (!sheet || sheet.getLastRow() <= 1) {
+                return responseJSON({ status: "success", records: [] });
+            }
 
             var values  = sheet.getDataRange().getValues();
             var records = [];
 
             for (var i = 1; i < values.length; i++) {
                 var row = values[i];
-                if (!row[0]) continue; // تجاهل الصفوف الفارغة
+                if (!row[0]) continue;
+
                 records.push({
-                    rowId:       row[0]  ? row[0].toString()  : "",
-                    studentName: row[1]  ? row[1].toString()  : "",
-                    teacher:     row[2]  ? row[2].toString()  : "",
-                    category:    row[3]  ? row[3].toString()  : "",
-                    grade:       row[4]  ? row[4].toString()  : "",
-                    date:        row[5]  ? row[5].toString()  : "",
-                    time:        row[6]  ? row[6].toString()  : "",
-                    status:      row[7]  ? row[7].toString()  : "",
-                    note:        row[8]  ? row[8].toString()  : "",
-                    timestamp:   row[9]  ? row[9].toString()  : ""
+                    rowId:       row[0] ? row[0].toString().trim() : "",
+                    studentName: row[1] ? row[1].toString().trim() : "",
+                    teacher:     row[2] ? row[2].toString().trim() : "",
+                    category:    row[3] ? row[3].toString().trim() : "",
+                    grade:       row[4] ? row[4].toString().trim() : "",
+                    date:        formatDateCell(row[5], tz),
+                    time:        formatTimeCell(row[6], tz),
+                    status:      row[7] ? row[7].toString().trim() : "",
+                    note:        row[8] ? row[8].toString().trim() : "",
+                    timestamp:   formatTimestampCell(row[9], tz)
                 });
             }
 
@@ -172,16 +240,137 @@ function doGet(e) {
 }
 
 // ===================================================================
-// دوال مساعدة
+// دوال الترتيب، التنسيق، ومنع التكرار
 // ===================================================================
 
 /**
- * إنشاء أو فتح شيت الحضور والغياب مع التنسيق
+ * فرز وتلوين الشيت:
+ * 1) التاريخ (الأحدث أولاً)
+ * 2) الفئة الدراسية (العمود D)
+ * 3) الصف الدراسي (العمود E شاملاً تأسيس)
  */
-function getOrCreateAttSheet(ss) {
-    var sheet = ss.getSheetByName(ATT_SHEET_NAME);
+function sortAndStyleSheet(sheet, tz) {
+    var lastRow = sheet.getLastRow();
+    if (lastRow <= 1) return;
+
+    var lastCol = Math.max(sheet.getLastColumn(), ATT_HEADERS.length);
+    var range   = sheet.getRange(2, 1, lastRow - 1, lastCol);
+    var values  = range.getValues();
+
+    values.sort(function(a, b) {
+        var dateA = formatDateCell(a[5], tz);
+        var dateB = formatDateCell(b[5], tz);
+        if (dateA !== dateB) {
+            return dateA > dateB ? -1 : 1; // الأحدث أولاً
+        }
+
+        var catA = (a[3] || "").toString().trim();
+        var catB = (b[3] || "").toString().trim();
+        var weightCatA = CATEGORY_ORDER[catA] || 99;
+        var weightCatB = CATEGORY_ORDER[catB] || 99;
+        if (weightCatA !== weightCatB) {
+            return weightCatA - weightCatB;
+        }
+
+        var gradeA = (a[4] || "").toString().trim();
+        var gradeB = (b[4] || "").toString().trim();
+        var weightGradeA = (GRADE_ORDER[gradeA] !== undefined) ? GRADE_ORDER[gradeA] : 99;
+        var weightGradeB = (GRADE_ORDER[gradeB] !== undefined) ? GRADE_ORDER[gradeB] : 99;
+        return weightGradeA - weightGradeB;
+    });
+
+    range.setValues(values);
+
+    // تلوين الصفوف حسب الحالة (حاضر / غائب)
+    var bgColors = [];
+    for (var r = 0; r < values.length; r++) {
+        var statusVal = (values[r][7] || "").toString().trim();
+        var rowBg = (statusVal === "غائب") ? "#fef2f2" : ((statusVal === "حاضر") ? "#f0fdf4" : "#ffffff");
+        var rowCols = [];
+        for (var c = 0; c < lastCol; c++) rowCols.push(rowBg);
+        bgColors.push(rowCols);
+    }
+
+    range.setBackgrounds(bgColors);
+    range.setHorizontalAlignment("center");
+    range.setVerticalAlignment("middle");
+    range.setWrap(true);
+}
+
+/**
+ * التحقق من عدم تسجيل نفس الطالب لنفس المعلم في نفس اليوم
+ */
+function isDuplicateAttendanceToday(sheet, studentName, teacherName, dateStr, tz) {
+    if (!sheet || sheet.getLastRow() <= 1 || !studentName || !teacherName || !dateStr) return false;
+    var normTargetStudent = normalizeArabic(studentName);
+    var normTargetTeacher = normalizeArabic(teacherName);
+    var targetDate = formatDateCell(dateStr, tz);
+
+    var values = sheet.getRange(2, 1, sheet.getLastRow() - 1, 6).getValues();
+    for (var i = 0; i < values.length; i++) {
+        var rStudent = normalizeArabic(values[i][1]);
+        var rTeacher = normalizeArabic(values[i][2]);
+        if (rStudent === normTargetStudent && rTeacher === normTargetTeacher) {
+            var rDate = formatDateCell(values[i][5], tz);
+            if (rDate === targetDate) {
+                return true;
+            }
+        }
+    }
+    return false;
+}
+
+function findTeacherByRowId(sheet, rowId) {
+    if (!sheet || sheet.getLastRow() <= 1 || !rowId) return "";
+    var values = sheet.getRange(2, 1, sheet.getLastRow() - 1, 3).getValues();
+    for (var i = 0; i < values.length; i++) {
+        if (values[i][0].toString().trim() === rowId) {
+            return (values[i][2] || "").toString().trim();
+        }
+    }
+    return "";
+}
+
+function updateRowInSheet(sheet, rowId, data, tz) {
+    if (!sheet || sheet.getLastRow() <= 1) return false;
+    var values = sheet.getDataRange().getValues();
+    var nowFmt = Utilities.formatDate(new Date(), tz || "GMT+2", "yyyy-MM-dd HH:mm:ss");
+    for (var i = 1; i < values.length; i++) {
+        if (values[i][0].toString().trim() === rowId) {
+            sheet.getRange(i + 1, 1, 1, 10).setValues([[
+                rowId,
+                (data.studentName || "").toString().trim(),
+                (data.teacher     || "").toString().trim(),
+                (data.category    || "").toString().trim(),
+                (data.grade       || "").toString().trim(),
+                (data.date        || "").toString().trim(),
+                (data.time        || "").toString().trim(),
+                (data.status      || "حاضر").toString().trim(),
+                (data.note        || "").toString().trim(),
+                nowFmt
+            ]]);
+            return true;
+        }
+    }
+    return false;
+}
+
+function deleteRowFromSheet(sheet, rowId) {
+    if (!sheet || sheet.getLastRow() <= 1) return false;
+    var values = sheet.getDataRange().getValues();
+    for (var i = values.length - 1; i >= 1; i--) {
+        if (values[i][0].toString().trim() === rowId) {
+            sheet.deleteRow(i + 1);
+            return true;
+        }
+    }
+    return false;
+}
+
+function getOrCreateAttSheet(ss, sheetName) {
+    var sheet = ss.getSheetByName(sheetName);
     if (!sheet) {
-        sheet = ss.insertSheet(ATT_SHEET_NAME);
+        sheet = ss.insertSheet(sheetName);
         sheet.setRightToLeft(true);
         sheet.appendRow(ATT_HEADERS);
 
@@ -195,28 +384,65 @@ function getOrCreateAttSheet(ss) {
         sheet.setFrozenRows(1);
         sheet.setRowHeight(1, 38);
 
-        // عرض الأعمدة
-        var widths = [120, 180, 150, 120, 120, 110, 90, 90, 180, 160];
+        var widths = [145, 190, 155, 125, 120, 110, 90, 90, 180, 160];
         widths.forEach(function(w, c) { sheet.setColumnWidth(c + 1, w); });
-
-        // تنسيق عمود الحالة (حاضر / غائب) — لونين مختلفين
-        // (سيتم تطبيقه ديناميكياً عند الإضافة لاحقاً)
     }
     return sheet;
 }
 
-/**
- * توليد ID فريد للسجل بناءً على الوقت الحالي
- */
-function generateId() {
-    return "ATT-" + new Date().getTime();
+// ===================================================================
+// دوال المساعدة والتنسيق والتطبيع
+// ===================================================================
+
+function sanitizeSheetName(name) {
+    if (!name) return "";
+    return name.toString().trim().replace(/[\\\/\?\*\[\]:]/g, " ").replace(/\s+/g, " ").substring(0, 95);
 }
 
-/**
- * إرجاع استجابة JSON
- */
+function normalizeArabic(text) {
+    if (!text) return "";
+    var s = text.toString().trim();
+    s = s.replace(/[\u064B-\u065F\u0640]/g, "");
+    s = s.replace(/\bعبد\s+([\u0621-\u064A])/g, "عبد$1");
+    s = s.replace(/\b(أبو|ابو|أبي|ابي|أبا|ابا)\s+([\u0621-\u064A])/g, "$1$2");
+    s = s.replace(/\bابن\s+/g, "بن ");
+    s = s.replace(/[إأآٱ]/g, "ا");
+    s = s.replace(/ة\b/g, "ه");
+    s = s.replace(/[ىي]/g, "ى");
+    return s.replace(/\s+/g, " ").trim();
+}
+
+function formatDateCell(val, tz) {
+    if (!val) return "";
+    if (val instanceof Date && !isNaN(val.getTime())) {
+        return Utilities.formatDate(val, tz || "GMT+2", "yyyy-MM-dd");
+    }
+    return val.toString().trim();
+}
+
+function formatTimeCell(val, tz) {
+    if (!val) return "";
+    if (val instanceof Date && !isNaN(val.getTime())) {
+        return Utilities.formatDate(val, tz || "GMT+2", "HH:mm");
+    }
+    return val.toString().trim();
+}
+
+function formatTimestampCell(val, tz) {
+    if (!val) return "";
+    if (val instanceof Date && !isNaN(val.getTime())) {
+        return Utilities.formatDate(val, tz || "GMT+2", "yyyy-MM-dd HH:mm:ss");
+    }
+    return val.toString().trim();
+}
+
+function generateId(tz) {
+    var dStr = Utilities.formatDate(new Date(), tz || "GMT+2", "yyyyMMdd-HHmmss");
+    var rand = Math.floor(Math.random() * 900 + 100);
+    return "ATT-" + dStr + "-" + rand;
+}
+
 function responseJSON(data) {
     return ContentService.createTextOutput(JSON.stringify(data))
         .setMimeType(ContentService.MimeType.JSON);
 }
-

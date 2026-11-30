@@ -1853,23 +1853,37 @@ function handleQrScanResult(decodedText) {
 
     stopStudentQrCamera();
 
-    // التحقق من الرابط أو التوكن
+    // استخراج التوكن وتمريره عبر sessionStorage بدون كشفه في رابط الـ URL
     setTimeout(() => {
         closeStudentQrScannerModal();
-        let targetUrl = "student-attendance.html";
+        let extractedToken = "";
+        let extractedTs = "";
 
-        if (decodedText.includes("student-attendance.html")) {
-            targetUrl = decodedText;
-        } else if (decodedText.startsWith("http://") || decodedText.startsWith("https://")) {
-            // رابط خارجي أو مسار كامل
-            targetUrl = decodedText;
-        } else {
-            // توكن مشفر
-            targetUrl = `student-attendance.html?token=${encodeURIComponent(decodedText)}`;
+        try {
+            if (decodedText.includes("?")) {
+                const parsedUrl = new URL(decodedText, window.location.origin);
+                extractedToken = parsedUrl.searchParams.get("token") || "";
+                extractedTs = parsedUrl.searchParams.get("t") || parsedUrl.searchParams.get("ts") || "";
+            } else if (!decodedText.startsWith("http://") && !decodedText.startsWith("https://")) {
+                extractedToken = decodedText;
+            }
+        } catch (_) {
+            extractedToken = decodedText;
         }
 
-        window.location.href = targetUrl;
-    }, 400);
+        if (extractedToken) {
+            sessionStorage.setItem("qr_pending_token", extractedToken);
+            if (extractedTs) sessionStorage.setItem("qr_pending_ts", extractedTs);
+            window.location.href = "student-attendance.html";
+            return;
+        }
+
+        if (decodedText.startsWith("http://") || decodedText.startsWith("https://")) {
+            window.location.href = decodedText;
+        } else {
+            window.location.href = "student-attendance.html";
+        }
+    }, 350);
 }
 
 // تشغيل عند تحميل الصفحة
