@@ -488,7 +488,12 @@
 
             <!-- جدول تفصيلي بالطلاب -->
             <div id="statsTableWrap" style="display:none;">
-                <h3 style="margin:16px 0 10px;font-size:15px;">تفاصيل كل طالب</h3>
+                <div style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:10px; margin:16px 0 10px;">
+                    <h3 style="margin:0;font-size:15px;">تفاصيل كل طالب على مدار الشهر</h3>
+                    <button type="button" onclick="printMonthlyTeacherAttendancePDF()" style="width:auto; margin:0; padding:9px 18px; min-height:40px; font-size:13.5px; background:linear-gradient(135deg,#0284c7,#0369a1);">
+                        <i class="fa-solid fa-file-pdf"></i> طباعة / حفظ PDF للمدرس
+                    </button>
+                </div>
                 <div class="att-table-wrap">
                     <table class="att-table month-stats-table">
                         <thead>

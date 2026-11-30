@@ -435,20 +435,30 @@ function cancelAttEdit() { resetAttForm(); }
    تحميل كل السجلات
    ─────────────────────────────────────────────────── */
 async function loadAllRecords() {
-    // إظهار حالة التحميل في الجدول
+    // محاولة العرض الفوري من الكاش أولاً
+    try {
+        const cachedRecs = localStorage.getItem('center_att_records_cache');
+        if (cachedRecs && allRecords.length === 0) {
+            const parsed = JSON.parse(cachedRecs);
+            if (Array.isArray(parsed) && parsed.length > 0) {
+                allRecords = parsed;
+                applyFilter();
+            }
+        }
+    } catch (_) {}
+
     const tbody = document.getElementById('attTableBody');
-    if (tbody) {
+    if (tbody && allRecords.length === 0) {
         tbody.innerHTML = `<tr><td colspan="10"><div class="empty-state">
             <i class="fa-solid fa-spinner fa-spin"></i> جاري تحميل البيانات...</div></td></tr>`;
     }
 
     try {
-        // ✅ redirect: 'follow' ضروري لـ Google Apps Script
-        const res = await fetch(`${ATT_SCRIPT_URL}?action=getAttendance`, {
+        const res = await fetch(`${ATT_SCRIPT_URL}?action=getAttendance&t=${Date.now()}`, {
             redirect: 'follow'
         });
 
-        const text = await res.text(); // نقرأ كـ text أولاً لتجنب أخطاء JSON
+        const text = await res.text();
         let data;
         try {
             data = JSON.parse(text);
@@ -456,7 +466,6 @@ async function loadAllRecords() {
             throw new Error('استجابة غير صالحة من الخادم');
         }
 
-        // دعم أشكال الاستجابة المختلفة
         if (Array.isArray(data)) {
             allRecords = data;
         } else if (data && Array.isArray(data.records)) {
@@ -467,13 +476,31 @@ async function loadAllRecords() {
             allRecords = [];
         }
 
+        // تطبيع صيغ التاريخ والوقت القادمة من السيرفر تلقائياً
+        allRecords = allRecords.map(r => ({
+            ...r,
+            date: normalizeToYMD(r.date) || (r.date || '').toString().trim(),
+            time: normalizeToTimeStr(r.time) || (r.time || '').toString().trim(),
+            teacher: (r.teacher || r.teacherName || '').toString().trim(),
+            studentName: (r.studentName || '').toString().trim(),
+            category: (r.category || '').toString().trim(),
+            grade: (r.grade || '').toString().trim(),
+            status: (r.status || '').toString().trim()
+        }));
+
+        try {
+            localStorage.setItem('center_att_records_cache', JSON.stringify(allRecords));
+        } catch (_) {}
+
         applyFilter();
+        if (document.getElementById('tabStats')?.classList.contains('active')) {
+            renderStats();
+        }
 
     } catch (e) {
         console.warn('loadAllRecords error:', e);
         showToast('تعذّر تحميل سجلات الحضور: ' + e.message, 'warning');
-        allRecords = [];
-        if (tbody) {
+        if (tbody && allRecords.length === 0) {
             tbody.innerHTML = `<tr><td colspan="10"><div class="empty-state">
                 <i class="fa-solid fa-triangle-exclamation"></i> تعذّر تحميل البيانات، حاول مرة أخرى</div></td></tr>`;
         }
@@ -524,16 +551,50 @@ function applyFilter() {
 }
 
 /**
- * استخراج YYYY-MM من أي فورمات تاريخ شائع
+ * استخراج YYYY-MM-DD و YYYY-MM من أي صيغة تاريخ (يدعم Date.toString والأرقام العربية)
  */
+function normalizeToYMD(rawDate) {
+    if (!rawDate) return '';
+    const str = String(rawDate)
+        .replace(/[\u200E\u200F\u202A-\u202E\u061C]/g, '')
+        .replace(/[\u0660-\u0669]/g, d => String(d.charCodeAt(0) - 1632))
+        .replace(/[\u06F0-\u06F9]/g, d => String(d.charCodeAt(0) - 1776))
+        .replace(/\([^\)]*\)/g, '')
+        .trim();
+
+    const iso = str.match(/(\d{4})[-\/](\d{1,2})[-\/](\d{1,2})/);
+    if (iso) return `${iso[1]}-${String(iso[2]).padStart(2, '0')}-${String(iso[3]).padStart(2, '0')}`;
+
+    const dmy = str.match(/(\d{1,2})[-\/](\d{1,2})[-\/](\d{4})/);
+    if (dmy) {
+        let dNum = parseInt(dmy[1], 10);
+        let mNum = parseInt(dmy[2], 10);
+        if (mNum > 12 && dNum <= 12) { const tmp = dNum; dNum = mNum; mNum = tmp; }
+        return `${dmy[3]}-${String(mNum).padStart(2, '0')}-${String(dNum).padStart(2, '0')}`;
+    }
+
+    const d = new Date(str);
+    if (!isNaN(d.getTime())) {
+        return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    }
+    return '';
+}
+
+function normalizeToTimeStr(rawTime) {
+    if (!rawTime) return '';
+    const str = String(rawTime).trim();
+    if (/GMT|1899|1900/.test(str)) {
+        const d = new Date(str);
+        if (!isNaN(d.getTime())) {
+            return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+        }
+    }
+    return str;
+}
+
 function normalizeToYearMonth(dateStr) {
-    if (!dateStr) return null;
-    // YYYY-MM-DD
-    const iso = dateStr.match(/^(\d{4})-(\d{2})/);
-    if (iso) return `${iso[1]}-${iso[2]}`;
-    // DD/MM/YYYY
-    const ar = dateStr.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})/);
-    if (ar) return `${ar[3]}-${String(ar[2]).padStart(2, '0')}`;
+    const ymd = normalizeToYMD(dateStr);
+    if (ymd) return ymd.slice(0, 7);
     return null;
 }
 
@@ -660,7 +721,10 @@ function renderStats() {
         if (teacher  && r.teacher  !== teacher)  return false;
         if (category && r.category !== category) return false;
         if (grade    && r.grade    !== grade)    return false;
-        if (month    && !r.date?.startsWith(month)) return false;
+        if (month) {
+            const ym = normalizeToYearMonth(r.date);
+            if (ym && ym !== month) return false;
+        }
         return true;
     });
 
@@ -697,8 +761,10 @@ function renderStats() {
     });
 
     const tbody = document.getElementById('statsTableBody');
-    tbody.innerHTML = Object.entries(byStudent)
-        .sort((a, b) => (b[1].present + b[1].absent) - (a[1].present + a[1].absent))
+    const sortedRows = Object.entries(byStudent)
+        .sort((a, b) => (b[1].present + b[1].absent) - (a[1].present + a[1].absent));
+
+    tbody.innerHTML = sortedRows
         .map(([name, d]) => {
             const tot  = d.present + d.absent;
             const pct  = tot ? Math.round((d.present / tot) * 100) : 0;
@@ -716,6 +782,162 @@ function renderStats() {
                 </td>
             </tr>`;
         }).join('');
+}
+
+/* ───────────────────────────────────────────────────
+   طباعة / تصدير تقرير الغياب الشهري للمدرس كـ PDF منظم
+   ─────────────────────────────────────────────────── */
+function printMonthlyTeacherAttendancePDF() {
+    const teacher  = document.getElementById('statsTeacher').value;
+    const category = document.getElementById('statsCategory').value;
+    const grade    = document.getElementById('statsGrade').value;
+    const month    = document.getElementById('statsMonth').value;
+
+    const recs = allRecords.filter(r => {
+        if (teacher  && r.teacher  !== teacher)  return false;
+        if (category && r.category !== category) return false;
+        if (grade    && r.grade    !== grade)    return false;
+        if (month) {
+            const ym = normalizeToYearMonth(r.date);
+            if (ym && ym !== month) return false;
+        }
+        return true;
+    });
+
+    if (!recs.length) {
+        showToast('لا توجد سجلات متاحة للطباعة حسب الفلتر المختار.', 'warning');
+        return;
+    }
+
+    // تجميع حسب الطالب مع حفظ الفئة والصف وتفاصيل التواريخ
+    const studentsMap = new Map();
+    let totalPresent = 0;
+    let totalAbsent = 0;
+
+    recs.forEach(r => {
+        const sName = (r.studentName || 'غير محدد').trim();
+        const key = `${sName}___${r.category || ''}___${r.grade || ''}`;
+        if (!studentsMap.has(key)) {
+            studentsMap.set(key, {
+                name: sName,
+                category: r.category || '-',
+                grade: r.grade || '-',
+                present: 0,
+                absent: 0,
+                absentDates: []
+            });
+        }
+        const entry = studentsMap.get(key);
+        if (r.status === 'حاضر') {
+            entry.present++;
+            totalPresent++;
+        } else {
+            entry.absent++;
+            totalAbsent++;
+            if (r.date) entry.absentDates.push(r.date);
+        }
+    });
+
+    const rowsArr = Array.from(studentsMap.values()).sort((a, b) => (b.absent - a.absent) || a.name.localeCompare(b.name, 'ar'));
+    const totalSessions = totalPresent + totalAbsent;
+    const overallRate = totalSessions ? Math.round((totalPresent / totalSessions) * 100) : 0;
+
+    const rowsHtml = rowsArr.map((st, idx) => {
+        const tot = st.present + st.absent;
+        const pct = tot ? Math.round((st.present / tot) * 100) : 0;
+        const absText = st.absentDates.length ? st.absentDates.join(' ، ') : 'لا يوجد غياب';
+        return `
+            <tr>
+                <td>${idx + 1}</td>
+                <td style="text-align:right;font-weight:700;">${st.name}</td>
+                <td>${st.category} (${st.grade})</td>
+                <td style="color:#059669;font-weight:800;">${st.present}</td>
+                <td style="color:#dc2626;font-weight:800;">${st.absent}</td>
+                <td>${tot}</td>
+                <td style="font-weight:800;">${pct}%</td>
+                <td style="font-size:11.5px;color:#475569;">${absText}</td>
+            </tr>
+        `;
+    }).join('');
+
+    const win = window.open('', '_blank', 'width=920,height=740');
+    if (!win) {
+        showToast('يرجى السماح بالنوافذ المنبثقة لطباعة أو حفظ التقرير كـ PDF.', 'warning');
+        return;
+    }
+
+    const teacherTitle = teacher ? `أ/ ${teacher}` : 'جميع المعلمين';
+    const catTitle = category ? `${category}${grade ? ' - الصف ' + grade : ''}` : 'جميع الفئات والصفوف';
+    const monthTitle = month || 'كل الشهور';
+    const printDate = new Date().toLocaleDateString('ar-EG', { year: 'numeric', month: 'long', day: 'numeric' });
+
+    win.document.write(`<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<title>تقرير الغياب الشهري - ${teacherTitle} (${monthTitle})</title>
+<style>
+  @page { size: A4; margin: 14mm; }
+  body { font-family: 'Cairo', 'Segoe UI', Tahoma, sans-serif; color: #0f172a; background: #fff; margin: 0; padding: 18px; }
+  .report-header { display: flex; justify-content: space-between; align-items: center; border-bottom: 2px solid #1e3a8a; padding-bottom: 12px; margin-bottom: 16px; }
+  .report-header h1 { margin: 0; font-size: 20px; color: #1e3a8a; }
+  .report-header p { margin: 3px 0 0; font-size: 13px; color: #475569; font-weight: 700; }
+  .meta-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 10px; padding: 12px; margin-bottom: 16px; font-size: 13px; }
+  .summary-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-bottom: 16px; }
+  .sum-box { border: 1px solid #cbd5e1; border-radius: 8px; padding: 10px; text-align: center; }
+  .sum-box strong { display: block; font-size: 18px; margin-bottom: 2px; }
+  .sum-box span { font-size: 12px; color: #475569; font-weight: 700; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th, td { border: 1px solid #cbd5e1; padding: 8px 10px; text-align: center; }
+  th { background: #1e3a8a; color: #fff; font-weight: 700; }
+  tr:nth-child(even) { background: #f8fafc; }
+  .actions { text-align: center; margin-top: 20px; }
+  .btn-print { padding: 10px 26px; background: #1e3a8a; color: #fff; border: none; border-radius: 8px; font-size: 14px; font-weight: 700; cursor: pointer; font-family: inherit; }
+  @media print { .actions { display: none; } body { padding: 0; } }
+</style>
+</head>
+<body>
+  <div class="report-header">
+    <div>
+      <h1>سنتر النجاح التعليمي — التقرير الشهري للحضور والغياب</h1>
+      <p>كشف متابعة طلاب المعلم جاهز للحفظ والإرسال بصيغة PDF</p>
+    </div>
+    <div style="font-size:12px;color:#475569;">تاريخ الطباعة: ${printDate}</div>
+  </div>
+  <div class="meta-grid">
+    <div><strong>المعلم:</strong> ${teacherTitle}</div>
+    <div><strong>الفئة والصف:</strong> ${catTitle}</div>
+    <div><strong>الشهر:</strong> ${monthTitle}</div>
+    <div><strong>عدد الطلاب:</strong> ${rowsArr.length} طالب</div>
+  </div>
+  <div class="summary-row">
+    <div class="sum-box"><strong>${totalSessions}</strong><span>إجمالي السجلات</span></div>
+    <div class="sum-box" style="color:#059669;"><strong>${totalPresent}</strong><span>مرات الحضور</span></div>
+    <div class="sum-box" style="color:#dc2626;"><strong>${totalAbsent}</strong><span>مرات الغياب</span></div>
+    <div class="sum-box" style="color:#1e3a8a;"><strong>${overallRate}%</strong><span>نسبة الالتزام</span></div>
+  </div>
+  <table>
+    <thead>
+      <tr>
+        <th style="width:36px;">#</th>
+        <th>اسم الطالب</th>
+        <th>الفئة والصف</th>
+        <th>حضور</th>
+        <th>غياب</th>
+        <th>الإجمالي</th>
+        <th>النسبة</th>
+        <th>تواريخ الغياب</th>
+      </tr>
+    </thead>
+    <tbody>${rowsHtml}</tbody>
+  </table>
+  <div class="actions">
+    <button class="btn-print" onclick="window.print()">طباعة / حفظ كملف PDF</button>
+  </div>
+</body>
+</html>`);
+    win.document.close();
+    setTimeout(() => { try { win.print(); } catch (_) {} }, 350);
 }
 
 /* ===================================================
