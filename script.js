@@ -477,6 +477,9 @@ function enterDashboard(role) {
     loadTeachers();
     loadStudentsDatabase();
     preloadTransactionsCache();
+    if (role === 'student') {
+        preloadPendingCache();
+    }
     initStudentAutocomplete();
     setDefaultDateTime();
 }
@@ -794,24 +797,107 @@ function fillSingleTeacherFields(teacherName, category, grade) {
     }
 }
 
+function getPaymentMonthStatusForTeacher(studentName, teacherName, category, grade, dateStr, checkPendingToo = false) {
+    const normStudent = normalizeArabicName(studentName || "");
+    const normTeacher = normalizeArabicName(teacherName || "");
+    if (!normStudent || !normTeacher) return null;
+
+    const normCat = normalizeArabicName(category || "");
+    const normGrd = normalizeGradeClient(grade || "");
+    const targetMonth = extractYearMonthClient(dateStr, true);
+
+    const txs = _txCache.data;
+    if (Array.isArray(txs)) {
+        for (let i = 0; i < txs.length; i++) {
+            const row = txs[i];
+            const rStudent = normalizeArabicName(row.studentName || row['اسم الطالب'] || "");
+            const rTeacher = normalizeArabicName(row.teacherName || row['المعلم'] || "");
+            if (rStudent !== normStudent || rTeacher !== normTeacher) continue;
+
+            const rCat = normalizeArabicName(row.category || row['الفئة'] || "");
+            const rGrd = normalizeGradeClient(row.grade || row['الصف'] || "");
+            if (normCat && rCat && rCat !== normCat) continue;
+            if (normGrd && rGrd && rGrd !== normGrd) continue;
+
+            const rMonth = extractYearMonthClient(row.date || row['التاريخ'] || "", false);
+            if (rMonth && rMonth === targetMonth) {
+                return { type: "paid", month: targetMonth };
+            }
+        }
+    }
+
+    if (checkPendingToo && Array.isArray(_pendingCache.data)) {
+        for (let j = 0; j < _pendingCache.data.length; j++) {
+            const p = _pendingCache.data[j];
+            const pStatus = (p.status || "معلق").trim();
+            if (pStatus !== "معلق" && pStatus !== "") continue;
+            if (normalizeArabicName(p.studentName || "") !== normStudent) continue;
+
+            const pCat = normalizeArabicName(p.category || "");
+            const pGrd = normalizeGradeClient(p.grade || "");
+            if (normCat && pCat && pCat !== normCat) continue;
+            if (normGrd && pGrd && pGrd !== normGrd) continue;
+
+            const pMonth = extractYearMonthClient(p.date || "", false);
+            if (!pMonth || pMonth !== targetMonth) continue;
+
+            const pTeachers = [];
+            if (Array.isArray(p.items) && p.items.length > 0) {
+                p.items.forEach(it => { if (it && it.teacherName) pTeachers.push(normalizeArabicName(it.teacherName)); });
+            } else if (p.teachers) {
+                p.teachers.split(/[،,]/).forEach(t => { if (t && t.trim()) pTeachers.push(normalizeArabicName(t)); });
+            }
+            if (pTeachers.includes(normTeacher)) {
+                return { type: "pending", month: targetMonth };
+            }
+        }
+    }
+
+    return null;
+}
+
 /**
- * رسم بطاقات المعلمين بالـ HTML
+ * رسم بطاقات المعلمين بالـ HTML مع تمييز وحماية المعلمين المدفوع لهم مسبقاً في نفس الشهر
  */
 function renderMultiTeacherCards(teachers) {
     const listEl = document.getElementById("multiTeachersList");
     if (!listEl) return;
 
-    listEl.innerHTML = teachers.map((item, idx) => `
-        <div class="teacher-pay-card active" id="teacherCard_${idx}">
+    const studentName = displayNormalizedName((document.getElementById("studentName")?.value || "").trim());
+    const dateVal = document.getElementById("dateTime")?.value || "";
+    const isStudentRole = (sessionStorage.getItem('userRole') || 'student') === 'student';
+
+    let alreadyPaidCount = 0;
+
+    listEl.innerHTML = teachers.map((item, idx) => {
+        const payStatus = getPaymentMonthStatusForTeacher(
+            studentName,
+            item.teacherName,
+            item.category || '',
+            item.grade || '',
+            dateVal,
+            isStudentRole
+        );
+        const isLocked = !!payStatus;
+        if (isLocked) alreadyPaidCount++;
+
+        const badgeHtml = payStatus
+            ? (payStatus.type === 'paid'
+                ? `<span style="display:inline-block;margin-right:6px;padding:2px 8px;border-radius:999px;font-size:0.75rem;font-weight:700;background:#dcfce7;color:#15803d;">✅ مدفوع لشهر ${payStatus.month}</span>`
+                : `<span style="display:inline-block;margin-right:6px;padding:2px 8px;border-radius:999px;font-size:0.75rem;font-weight:700;background:#fef3c7;color:#b45309;">⏳ طلب معلق لشهر ${payStatus.month}</span>`)
+            : '';
+
+        return `
+        <div class="teacher-pay-card ${isLocked ? '' : 'active'}" id="teacherCard_${idx}" style="${isLocked ? 'opacity:0.65;background:rgba(148,163,184,0.12);' : ''}">
             <div class="teacher-pay-info">
-                <input type="checkbox" id="teacherCheck_${idx}" class="teacher-check-input" checked onchange="handleTeacherCheckChange(${idx})">
+                <input type="checkbox" id="teacherCheck_${idx}" class="teacher-check-input" ${isLocked ? 'disabled' : 'checked'} onchange="handleTeacherCheckChange(${idx})">
                 <div class="teacher-details">
-                    <span class="teacher-name-txt"><i class="fa-solid fa-chalkboard-user"></i> أ/ ${item.teacherName}</span>
+                    <span class="teacher-name-txt"><i class="fa-solid fa-chalkboard-user"></i> أ/ ${item.teacherName} ${badgeHtml}</span>
                     <span class="teacher-grade-tag"><b>${item.category || 'غير محدد'}</b> • (${item.grade || 'غير محدد'})</span>
                 </div>
             </div>
             <div class="teacher-pay-amount-box">
-                <input type="text" id="teacherAmount_${idx}" placeholder="المبلغ" value="" inputmode="numeric" 
+                <input type="text" id="teacherAmount_${idx}" placeholder="${isLocked ? 'مدفوع' : 'المبلغ'}" value="" inputmode="numeric" ${isLocked ? 'disabled' : ''}
                        data-teacher="${item.teacherName}" 
                        data-category="${item.category || ''}" 
                        data-grade="${item.grade || ''}"
@@ -819,10 +905,19 @@ function renderMultiTeacherCards(teachers) {
                 <span class="currency-label">جنيه</span>
             </div>
         </div>
-    `).join('');
+    `;
+    }).join('');
 
-    const quickAmount = document.getElementById("quickUnifiedAmount");
-    if (quickAmount) quickAmount.focus();
+    if (typeof updateMultiPaymentSummary === 'function') {
+        updateMultiPaymentSummary();
+    }
+
+    if (alreadyPaidCount === teachers.length && teachers.length > 0) {
+        showToast("⚠️ هذا الطالب مسجل له دفع بالفعل لجميع المعلمين في هذا الشهر!", "warning");
+    } else {
+        const quickAmount = document.getElementById("quickUnifiedAmount");
+        if (quickAmount) quickAmount.focus();
+    }
 }
 
 /**
@@ -1121,7 +1216,7 @@ async function deleteTeacher() {
  * ضغط وتطبيع صورة الإيصال لتحويلها إلى JPEG خفيف وسريع جداً (80-120KB)
  * يضمن سرعة الرفع الفائقة في أقل من نصف ثانية
  */
-function compressReceiptImage(file, maxDimension = 1000, quality = 0.70) {
+function compressReceiptImage(file, maxDimension = 900, quality = 0.65) {
     return new Promise((resolve) => {
         if (!file) return resolve({ base64: "", mimeType: "", fileName: "" });
 
@@ -1216,9 +1311,32 @@ function normalizeGradeClient(g) {
 }
 
 // كاش سريع للمعاملات لتجنب إعادة تحميل الشيت بالكامل عند كل عملية تحصيل
+const TX_LOCAL_CACHE_KEY = "center_txs_cache_v1";
 let _txCache = { data: null, fetchedAt: 0, promise: null };
 let _pendingCache = { data: null, fetchedAt: 0, promise: null };
 let _isSubmittingTransaction = false;
+
+(function hydrateTxCacheFromStorage() {
+    try {
+        const raw = localStorage.getItem(TX_LOCAL_CACHE_KEY);
+        if (raw) {
+            const parsed = JSON.parse(raw);
+            if (parsed && Array.isArray(parsed.data)) {
+                _txCache.data = parsed.data;
+                _txCache.fetchedAt = parsed.fetchedAt || 0;
+            }
+        }
+    } catch (_) {}
+})();
+
+function saveTxCacheToStorage(list) {
+    try {
+        if (!Array.isArray(list)) return;
+        // حفظ آخر 2000 سجل فقط لتفادي امتلاء localStorage
+        const trimmed = list.length > 2000 ? list.slice(-2000) : list;
+        localStorage.setItem(TX_LOCAL_CACHE_KEY, JSON.stringify({ data: trimmed, fetchedAt: Date.now() }));
+    } catch (_) {}
+}
 
 function preloadTransactionsCache(forceRefresh = false) {
     const now = Date.now();
@@ -1233,6 +1351,7 @@ function preloadTransactionsCache(forceRefresh = false) {
             if (Array.isArray(list)) {
                 _txCache.data = list;
                 _txCache.fetchedAt = Date.now();
+                saveTxCacheToStorage(list);
             }
             return _txCache.data;
         })
@@ -1277,6 +1396,7 @@ function appendToLocalTxCache(txItems) {
         }
     });
     _txCache.fetchedAt = Date.now();
+    saveTxCacheToStorage(_txCache.data);
 }
 
 function appendToLocalPendingCache(pendingItem) {

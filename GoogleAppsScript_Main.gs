@@ -1039,7 +1039,7 @@ function uploadReceiptSafely(base64Data, mimeType, fileName, studentName) {
     return "لا يوجد إيصال";
   }
   try {
-    var folder = DriveApp.getFolderById(FOLDER_ID);
+    var folder = getOrCreateTempReceiptsFolder() || DriveApp.getFolderById(FOLDER_ID);
     var decoded = Utilities.base64Decode(base64Data);
     var safeMime = mimeType || "image/jpeg";
     var safeName = fileName || ("receipt_" + (studentName ? studentName.replace(/\s+/g, '_') : "student") + "_" + new Date().getTime() + ".jpg");
@@ -1444,19 +1444,19 @@ function insertRowsOrganizedFast(sheet, newRows, catCol, gradeCol) {
 
     var targetSheetRow = 2 + insertOffset;
     var curLastRow = sheet.getLastRow();
+    var didInsert = false;
     if (targetSheetRow <= curLastRow) {
       sheet.insertRowBefore(targetSheetRow);
+      didInsert = true;
     }
 
     var writeRng = sheet.getRange(targetSheetRow, 1, 1, cols);
     writeRng.setValues([newRow]);
     writeRng.setBackground(blockBg);
-    writeRng.setFontColor("#0f172a");
-    writeRng.setFontWeight("normal");
-    writeRng.setWrap(true);
-    writeRng.setHorizontalAlignment("center");
-    writeRng.setVerticalAlignment("middle");
-    sheet.setRowHeight(targetSheetRow, 26);
+    if (!didInsert) {
+      writeRng.setWrap(true).setHorizontalAlignment("center").setVerticalAlignment("middle");
+      sheet.setRowHeight(targetSheetRow, 26);
+    }
 
     // تحديث المصفوفة المحلية للدفعة التالية داخل نفس العملية
     existingVals.splice(insertOffset, 0, newRow);

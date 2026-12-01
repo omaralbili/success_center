@@ -115,11 +115,32 @@ function showLoading(show) {
 /* ===================================================
    جلب طلبات الدفع المعلقة من جوجل شيت
    =================================================== */
+const PENDING_CACHE_KEY = "center_pending_cache_v1";
+
+function savePendingCache(list) {
+    try {
+        localStorage.setItem(PENDING_CACHE_KEY, JSON.stringify(Array.isArray(list) ? list : []));
+    } catch (_) {}
+}
+
 async function loadPendingRequests() {
-    showLoading(true);
     const badge = document.getElementById("pendingCountBadge");
+    let hasCached = false;
+    try {
+        const cachedRaw = localStorage.getItem(PENDING_CACHE_KEY);
+        if (cachedRaw) {
+            const cachedList = JSON.parse(cachedRaw);
+            if (Array.isArray(cachedList)) {
+                allPendingRequests = cachedList;
+                renderPendingCards(allPendingRequests);
+                hasCached = true;
+            }
+        }
+    } catch (_) {}
+
+    if (!hasCached) showLoading(true);
     if (badge) {
-        badge.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i> <span>جاري التحميل...</span>`;
+        badge.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i> <span>${hasCached ? "تحديث..." : "جاري التحميل..."}</span>`;
     }
 
     try {
@@ -156,11 +177,12 @@ async function loadPendingRequests() {
             }
         });
 
+        savePendingCache(allPendingRequests);
         renderPendingCards(allPendingRequests);
     } catch (err) {
         console.error("Error loading pending requests:", err);
         showToast("تعذر تحميل طلبات الدفع المعلقة، يرجى المحاولة لاحقاً.", "danger");
-        renderPendingCards([]);
+        if (!hasCached) renderPendingCards([]);
     }
     showLoading(false);
 }
@@ -385,6 +407,7 @@ async function confirmPayment(requestId, studentName) {
                     })
                 }).catch(() => {});
                 allPendingRequests = allPendingRequests.filter(r => r.requestId !== requestId);
+                savePendingCache(allPendingRequests);
                 renderPendingCards(allPendingRequests);
                 showLoading(false);
                 return;
