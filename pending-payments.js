@@ -338,40 +338,69 @@ async function confirmPayment(requestId, studentName) {
 
         if (targetReq._backend === 'main') {
             // المعاملة موجودة في الشيت الرئيسي: تأكيد وترحيل فوري مباشر
-            await fetch(MAIN_SCRIPT_URL, {
+            const mainConfirmRes = await fetch(MAIN_SCRIPT_URL, {
                 method: 'POST',
                 body: JSON.stringify({
                     action: "confirmPendingTransaction",
                     requestId: requestId
                 })
             });
+            const mainConfirmJson = await mainConfirmRes.json().catch(() => null);
+            if (!mainConfirmJson || mainConfirmJson.status === "error") {
+                showToast((mainConfirmJson && mainConfirmJson.message) || "حدث خطأ أثناء تأكيد الطلب.", "danger");
+                showLoading(false);
+                return;
+            }
+            showToast(mainConfirmJson.message || `تم تأكيد دفع الطالب (${studentName}) وترحيله للتحصيل بنجاح!`, mainConfirmJson.recordedCount === 0 ? "warning" : "success");
         } else {
-            // المعاملة في الشيت المستقل: ترحيل للشيت الرئيسي مع رابط الإيصال وحذف الصف من المستقل مع الحفاظ على ملف الإيصال
+            // المعاملة في الشيت المستقل: ترحيل للشيت الرئيسي أولاً والتحقق من عدم التكرار قبل حذف الطلب المعلق
             const receiptLink = targetReq.receiptLink || "";
-            await Promise.all([
-                fetch(MAIN_SCRIPT_URL, {
-                    method: 'POST',
-                    body: JSON.stringify({
-                        action: "addTransactionsBulk",
-                        transactions: itemsToRecord,
-                        fileUrl: receiptLink,
-                        fileBase64: "",
-                        mimeType: "",
-                        fileName: ""
-                    })
-                }),
-                fetch(PENDING_SCRIPT_URL, {
+            const mainRes = await fetch(MAIN_SCRIPT_URL, {
+                method: 'POST',
+                body: JSON.stringify({
+                    action: "addTransactionsBulk",
+                    clientTxId: `PEND_CONFIRM_${requestId}`,
+                    transactions: itemsToRecord,
+                    fileUrl: receiptLink,
+                    fileBase64: "",
+                    mimeType: "",
+                    fileName: ""
+                })
+            });
+            const mainJson = await mainRes.json().catch(() => null);
+            if (!mainJson || mainJson.status === "error") {
+                showToast((mainJson && mainJson.message) || "حدث خطأ أثناء الترحيل للشيت الرئيسي.", "danger");
+                showLoading(false);
+                return;
+            }
+            if (mainJson.status === "duplicate") {
+                showToast(mainJson.message || "⚠️ هذا الطالب مدفوع له مسبقاً في نفس الشهر — تم منع التكرار.", "warning");
+                // حذف الطلب المكرر من المعلقة مع الحفاظ على الإيصال إن وُجد
+                await fetch(PENDING_SCRIPT_URL, {
                     method: 'POST',
                     body: JSON.stringify({
                         action: "removePendingTransaction",
                         requestId: requestId,
                         keepReceipt: true
                     })
+                }).catch(() => {});
+                allPendingRequests = allPendingRequests.filter(r => r.requestId !== requestId);
+                renderPendingCards(allPendingRequests);
+                showLoading(false);
+                return;
+            }
+
+            await fetch(PENDING_SCRIPT_URL, {
+                method: 'POST',
+                body: JSON.stringify({
+                    action: "removePendingTransaction",
+                    requestId: requestId,
+                    keepReceipt: true
                 })
-            ]);
+            });
+            showToast(mainJson.message || `تم تأكيد دفع الطالب (${studentName}) وترحيله للتحصيل بنجاح!`, "success");
         }
 
-        showToast(`تم تأكيد دفع الطالب (${studentName}) وترحيله للتحصيل بنجاح!`, "success");
         allPendingRequests = allPendingRequests.filter(r => r.requestId !== requestId);
         renderPendingCards(allPendingRequests);
 

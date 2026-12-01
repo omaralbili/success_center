@@ -476,6 +476,7 @@ function enterDashboard(role) {
     // تحميل المعلمين والطلاب من الشيت وتعيين الوقت الحالي
     loadTeachers();
     loadStudentsDatabase();
+    preloadTransactionsCache();
     initStudentAutocomplete();
     setDefaultDateTime();
 }
@@ -1204,7 +1205,84 @@ function extractYearMonthClient(rawDate, fallbackToCurrent = false) {
 
 function normalizeGradeClient(g) {
     if (!g) return "";
-    return normalizeArabicName(String(g).replace(/^(الصف|صف)\s+/g, '')).replace(/^ال/, '');
+    let s = normalizeArabicName(String(g).replace(/^(الصف|صف)\s+/g, '')).replace(/^ال/, '');
+    s = s.replace(/^(اولى|اولي)$/, 'اول')
+         .replace(/^(ثانيه|تانيه|ثاني|تاني)$/, 'ثاني')
+         .replace(/^(ثالثه|تالته|ثالث|تالت)$/, 'ثالث')
+         .replace(/^(رابعه)$/, 'رابع')
+         .replace(/^(خامسه)$/, 'خامس')
+         .replace(/^(سادسه)$/, 'سادس');
+    return s;
+}
+
+// كاش سريع للمعاملات لتجنب إعادة تحميل الشيت بالكامل عند كل عملية تحصيل
+let _txCache = { data: null, fetchedAt: 0, promise: null };
+let _pendingCache = { data: null, fetchedAt: 0, promise: null };
+let _isSubmittingTransaction = false;
+
+function preloadTransactionsCache(forceRefresh = false) {
+    const now = Date.now();
+    if (!forceRefresh && _txCache.data && (now - _txCache.fetchedAt) < 45000) {
+        return Promise.resolve(_txCache.data);
+    }
+    if (_txCache.promise) return _txCache.promise;
+    _txCache.promise = fetch(`${SCRIPT_URL}?action=getTransactions&t=${now}`)
+        .then(r => r.json())
+        .then(d => {
+            const list = (d && Array.isArray(d.transactions)) ? d.transactions : (Array.isArray(d) ? d : null);
+            if (Array.isArray(list)) {
+                _txCache.data = list;
+                _txCache.fetchedAt = Date.now();
+            }
+            return _txCache.data;
+        })
+        .catch(() => _txCache.data)
+        .finally(() => { _txCache.promise = null; });
+    return _txCache.promise;
+}
+
+function preloadPendingCache(forceRefresh = false) {
+    const now = Date.now();
+    if (!forceRefresh && _pendingCache.data && (now - _pendingCache.fetchedAt) < 30000) {
+        return Promise.resolve(_pendingCache.data);
+    }
+    if (_pendingCache.promise) return _pendingCache.promise;
+    _pendingCache.promise = fetch(`${PENDING_SCRIPT_URL}?action=getPendingTransactions&t=${now}`)
+        .then(r => r.json())
+        .then(d => {
+            const list = (d && Array.isArray(d.pendingList)) ? d.pendingList : null;
+            if (Array.isArray(list)) {
+                _pendingCache.data = list;
+                _pendingCache.fetchedAt = Date.now();
+            }
+            return _pendingCache.data;
+        })
+        .catch(() => _pendingCache.data)
+        .finally(() => { _pendingCache.promise = null; });
+    return _pendingCache.promise;
+}
+
+function appendToLocalTxCache(txItems) {
+    if (!Array.isArray(_txCache.data) || !Array.isArray(txItems)) return;
+    txItems.forEach(t => {
+        if (t && t.studentName && t.teacherName) {
+            _txCache.data.push({
+                date: t.date || "",
+                studentName: t.studentName,
+                teacherName: t.teacherName,
+                category: t.category || "",
+                grade: t.grade || "",
+                amount: t.amount || "0"
+            });
+        }
+    });
+    _txCache.fetchedAt = Date.now();
+}
+
+function appendToLocalPendingCache(pendingItem) {
+    if (!Array.isArray(_pendingCache.data) || !pendingItem) return;
+    _pendingCache.data.push(pendingItem);
+    _pendingCache.fetchedAt = Date.now();
 }
 
 /**
@@ -1213,19 +1291,11 @@ function normalizeGradeClient(g) {
  */
 async function filterAllowedTransactionsBeforeSubmit(txList, checkPendingToo = false) {
     try {
-        const txsPromise = fetch(`${SCRIPT_URL}?action=getTransactions&t=${Date.now()}`)
-            .then(r => r.json())
-            .then(d => (d && Array.isArray(d.transactions)) ? d.transactions : (Array.isArray(d) ? d : []))
-            .catch(() => null);
+        const [existingTxs, pendingList] = await Promise.all([
+            preloadTransactionsCache(false),
+            checkPendingToo ? preloadPendingCache(false) : Promise.resolve([])
+        ]);
 
-        const pendPromise = checkPendingToo
-            ? fetch(`${PENDING_SCRIPT_URL}?action=getPendingTransactions&t=${Date.now()}`)
-                .then(r => r.json())
-                .then(d => (d && Array.isArray(d.pendingList)) ? d.pendingList : [])
-                .catch(() => [])
-            : Promise.resolve([]);
-
-        const [existingTxs, pendingList] = await Promise.all([txsPromise, pendPromise]);
         if (!Array.isArray(existingTxs)) {
             return { allowed: txList, duplicates: [] };
         }
@@ -1307,6 +1377,11 @@ async function filterAllowedTransactionsBeforeSubmit(txList, checkPendingToo = f
 }
 
 async function addTransaction() {
+    if (_isSubmittingTransaction) {
+        showToast("⏳ جاري تسجيل المعاملة الحالية، يرجى الانتظار لحظة...", "info");
+        return;
+    }
+
     let sName = document.getElementById("studentName").value.trim();
     // توحيد الأسماء المركبة مثل عبد الله -> عبدالله
     sName = displayNormalizedName(sName);
@@ -1375,14 +1450,15 @@ async function addTransaction() {
             return;
         }
 
+        _isSubmittingTransaction = true;
         showLoading(true);
+        const clientTxId = `TX_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
 
         try {
             // فحص التكرار الشهري الجذري قبل الرفع (ضد شيت التحصيل الأساسي + الطلبات المعلقة)
             const dupCheckRes = await filterAllowedTransactionsBeforeSubmit(transactionsToPay, isStudent);
             if (dupCheckRes.allowed.length === 0) {
                 showToast(`⚠️ جميع المعلمين المحددين مدفوع لهم مسبقاً في هذا الشهر:\n${dupCheckRes.duplicates.join(' • ')}`, "warning");
-                showLoading(false);
                 return;
             }
             if (dupCheckRes.duplicates.length > 0) {
@@ -1394,7 +1470,6 @@ async function addTransaction() {
             const imgData = await compressReceiptImage(file);
             if (!imgData || !imgData.base64) {
                 showToast("⚠️ تعذر قراءة صورة الإيصال، يرجى اختيار صورة أخرى صالحة.", "danger");
-                showLoading(false);
                 return;
             }
 
@@ -1404,109 +1479,94 @@ async function addTransaction() {
                 let totalVal = 0;
                 transactionsToPay.forEach(t => { totalVal += (parseFloat(t.amount) || 0); });
 
+                const pendingPayload = {
+                    action: "addPendingTransaction",
+                    clientTxId: clientTxId,
+                    studentName: sName,
+                    teachers: teacherNames,
+                    category: transactionsToPay[0].category || '',
+                    grade: transactionsToPay[0].grade || '',
+                    totalAmount: totalVal,
+                    date: date,
+                    items: transactionsToPay,
+                    fileBase64: imgData.base64,
+                    mimeType: imgData.mimeType,
+                    fileName: imgData.fileName
+                };
+
                 const res = await enqueueTransaction(() =>
                     fetchWithRetry(PENDING_SCRIPT_URL, {
                         method: 'POST',
-                        body: JSON.stringify({
-                            action: "addPendingTransaction",
-                            studentName: sName,
-                            teachers: teacherNames,
-                            category: transactionsToPay[0].category || '',
-                            grade: transactionsToPay[0].grade || '',
-                            totalAmount: totalVal,
-                            date: date,
-                            items: transactionsToPay,
-                            fileBase64: imgData.base64,
-                            mimeType: imgData.mimeType,
-                            fileName: imgData.fileName
-                        })
-                    })
+                        body: JSON.stringify(pendingPayload)
+                    }, 1, 45000)
                 );
 
-                const resJson = await res.json().catch(() => ({ status: "success" }));
-                if (resJson && resJson.status === "duplicate") {
+                const resJson = await res.json().catch(() => null);
+                if (!resJson) {
+                    showToast("⚠️ لم يصل رد واضح من الخادم، يرجى مراجعة قائمة العمليات المعلقة قبل إعادة المحاولة.", "warning");
+                    return;
+                }
+                if (resJson.status === "duplicate") {
                     showToast(resJson.message, "warning");
                     return;
                 }
-                if (resJson && resJson.status === "error") {
+                if (resJson.status === "error") {
                     showToast(resJson.message || "حدث خطأ أثناء تسجيل طلب الدفع.", "danger");
                 } else {
+                    appendToLocalPendingCache({
+                        studentName: sName,
+                        teachers: teacherNames,
+                        category: pendingPayload.category,
+                        grade: pendingPayload.grade,
+                        date: date,
+                        status: "معلق",
+                        items: transactionsToPay
+                    });
                     showToast(`تم إرسال طلب الدفع بنجاح (${transactionsToPay.length} معلمين) وهو قيد مراجعة وتأكيد الإدارة.`, "success");
                     resetPaymentForm();
                 }
             } else {
                 // وضع الإدارة: حفظ مباشر في الشيت العام وشيتات المعلمين فوراً
-                let bulkSuccess = false;
-                try {
-                    const res = await enqueueTransaction(() =>
-                        fetchWithRetry(SCRIPT_URL, {
-                            method: 'POST',
-                            body: JSON.stringify({
-                                action: "addTransactionsBulk",
-                                transactions: transactionsToPay,
-                                fileBase64: imgData.base64,
-                                mimeType: imgData.mimeType,
-                                fileName: imgData.fileName
-                            })
+                const res = await enqueueTransaction(() =>
+                    fetchWithRetry(SCRIPT_URL, {
+                        method: 'POST',
+                        body: JSON.stringify({
+                            action: "addTransactionsBulk",
+                            clientTxId: clientTxId,
+                            transactions: transactionsToPay,
+                            fileBase64: imgData.base64,
+                            mimeType: imgData.mimeType,
+                            fileName: imgData.fileName
                         })
-                    );
-                    const resJson = await res.json().catch(() => ({ status: "success" }));
-                    if (resJson && resJson.status === "duplicate") {
-                        showToast(resJson.message, "warning");
-                        return;
-                    }
-                    if (resJson && resJson.status === "success") {
-                        bulkSuccess = true;
-                        if (resJson.skippedCount && resJson.skippedCount > 0) {
-                            showToast(resJson.message, "warning");
-                        } else {
-                            showToast(`تم بنجاح حفظ تحصيل (${resJson.count || transactionsToPay.length}) معلمين في الشيت!`, "success");
-                        }
-                        resetPaymentForm();
-                        return;
-                    }
-                } catch (bulkErr) {
-                    console.warn("Bulk submission failed, fallback to sequential queue", bulkErr);
+                    }, 1, 45000)
+                );
+                const resJson = await res.json().catch(() => null);
+                if (!resJson) {
+                    showToast("⚠️ لم يصل رد واضح من الخادم، يرجى تحديث الصفحة للتأكد من حالة التسجيل.", "warning");
+                    return;
                 }
-
-                if (!bulkSuccess) {
-                    let recordedSeq = 0;
-                    for (let i = 0; i < transactionsToPay.length; i++) {
-                        const tx = transactionsToPay[i];
-                        const res = await enqueueTransaction(() =>
-                            fetchWithRetry(SCRIPT_URL, {
-                                method: 'POST',
-                                body: JSON.stringify({
-                                    action: "addTransaction",
-                                    studentName: tx.studentName,
-                                    teacherName: tx.teacherName,
-                                    category: tx.category,
-                                    grade: tx.grade,
-                                    amount: tx.amount,
-                                    date: tx.date,
-                                    fileBase64: (i === 0 ? imgData.base64 : ""),
-                                    mimeType: (i === 0 ? imgData.mimeType : ""),
-                                    fileName: (i === 0 ? imgData.fileName : "")
-                                })
-                            })
-                        );
-                        const rJson = await res.json().catch(() => ({ status: "success" }));
-                        if (rJson && rJson.status === "duplicate") {
-                            showToast(rJson.message, "warning");
-                        } else if (rJson && rJson.status === "success") {
-                            recordedSeq++;
-                        }
-                    }
-                    if (recordedSeq > 0) {
-                        showToast(`تم بنجاح حفظ تحصيل (${recordedSeq}) معلمين في الشيت!`, "success");
-                        resetPaymentForm();
-                    }
+                if (resJson.status === "duplicate") {
+                    showToast(resJson.message, "warning");
+                    return;
                 }
+                if (resJson.status === "error") {
+                    showToast(resJson.message || "حدث خطأ أثناء حفظ المعاملة.", "danger");
+                    return;
+                }
+                appendToLocalTxCache(transactionsToPay);
+                if (resJson.skippedCount && resJson.skippedCount > 0) {
+                    showToast(resJson.message, "warning");
+                } else {
+                    showToast(`تم بنجاح حفظ تحصيل (${resJson.count || transactionsToPay.length}) معلمين في الشيت!`, "success");
+                }
+                resetPaymentForm();
+                return;
             }
         } catch (e) {
             console.error("Submission error:", e);
             showToast("حدث خطأ أثناء إرسال المعاملة، يرجى المحاولة مرة أخرى.", "danger");
         } finally {
+            _isSubmittingTransaction = false;
             showLoading(false);
         }
         return;
@@ -1526,29 +1586,31 @@ async function addTransaction() {
         return;
     }
 
+    _isSubmittingTransaction = true;
     showLoading(true);
+    const singleClientTxId = `TX_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
 
     try {
-        // فحص التكرار الشهري الجذري قبل الرفع (ضد شيت التحصيل الأساسي + الطلبات المعلقة)
-        const singleDupRes = await filterAllowedTransactionsBeforeSubmit([{
+        const singleTxObj = {
             studentName: sName,
             teacherName: tName,
             category: cat,
             grade: grade,
             amount: amount,
             date: date
-        }], isStudent);
+        };
+
+        // فحص التكرار الشهري الجذري قبل الرفع (ضد شيت التحصيل الأساسي + الطلبات المعلقة)
+        const singleDupRes = await filterAllowedTransactionsBeforeSubmit([singleTxObj], isStudent);
 
         if (singleDupRes.allowed.length === 0) {
             showToast(`⚠️ تنبيه: ${singleDupRes.duplicates[0] || "هذا الطالب مدفوع له مسبقاً لهذا المعلم في نفس الشهر"} — تم منع التكرار.`, "warning");
-            showLoading(false);
             return;
         }
 
         const imgData = await compressReceiptImage(file);
         if (!imgData || !imgData.base64) {
             showToast("⚠️ تعذر قراءة صورة الإيصال، يرجى اختيار صورة أخرى صالحة.", "danger");
-            showLoading(false);
             return;
         }
 
@@ -1559,35 +1621,42 @@ async function addTransaction() {
                     method: 'POST',
                     body: JSON.stringify({
                         action: "addPendingTransaction",
+                        clientTxId: singleClientTxId,
                         studentName: sName,
                         teachers: tName,
                         category: cat,
                         grade: grade,
                         totalAmount: amount,
                         date: date,
-                        items: [{
-                            studentName: sName,
-                            teacherName: tName,
-                            category: cat,
-                            grade: grade,
-                            amount: amount,
-                            date: date
-                        }],
+                        items: [singleTxObj],
                         fileBase64: imgData.base64,
                         mimeType: imgData.mimeType,
                         fileName: imgData.fileName
                     })
-                })
+                }, 1, 45000)
             );
 
-            const resJson = await res.json().catch(() => ({ status: "success" }));
-            if (resJson && resJson.status === "duplicate") {
+            const resJson = await res.json().catch(() => null);
+            if (!resJson) {
+                showToast("⚠️ لم يصل رد واضح من الخادم، يرجى مراجعة قائمة العمليات المعلقة قبل إعادة المحاولة.", "warning");
+                return;
+            }
+            if (resJson.status === "duplicate") {
                 showToast(resJson.message, "warning");
                 return;
             }
-            if (resJson && resJson.status === "error") {
+            if (resJson.status === "error") {
                 showToast(resJson.message || "حدث خطأ أثناء تسجيل طلب الدفع.", "danger");
             } else {
+                appendToLocalPendingCache({
+                    studentName: sName,
+                    teachers: tName,
+                    category: cat,
+                    grade: grade,
+                    date: date,
+                    status: "معلق",
+                    items: [singleTxObj]
+                });
                 showToast("تم إرسال طلب الدفع بنجاح وهو قيد مراجعة وتأكيد الإدارة.", "success");
                 resetPaymentForm();
             }
@@ -1598,6 +1667,7 @@ async function addTransaction() {
                     method: 'POST',
                     body: JSON.stringify({
                         action: "addTransaction",
+                        clientTxId: singleClientTxId,
                         studentName: sName,
                         teacherName: tName,
                         category: cat,
@@ -1608,17 +1678,22 @@ async function addTransaction() {
                         mimeType: imgData.mimeType,
                         fileName: imgData.fileName
                     })
-                })
+                }, 1, 45000)
             );
 
-            const resJson = await res.json().catch(() => ({ status: "success" }));
-            if (resJson && resJson.status === "duplicate") {
+            const resJson = await res.json().catch(() => null);
+            if (!resJson) {
+                showToast("⚠️ لم يصل رد واضح من الخادم، يرجى تحديث الصفحة للتأكد من حالة التسجيل.", "warning");
+                return;
+            }
+            if (resJson.status === "duplicate") {
                 showToast(resJson.message, "warning");
                 return;
             }
-            if (resJson && resJson.status === "error") {
+            if (resJson.status === "error") {
                 showToast(resJson.message || "حدث خطأ أثناء حفظ المعاملة.", "danger");
             } else {
+                appendToLocalTxCache([singleTxObj]);
                 showToast("تم حفظ بيانات التحصيل بنجاح في الشيت!", "success");
                 resetPaymentForm();
             }
@@ -1627,6 +1702,7 @@ async function addTransaction() {
         console.error("Submission error:", e);
         showToast("حدث خطأ أثناء إرسال المعاملة، يرجى المحاولة مرة أخرى.", "danger");
     } finally {
+        _isSubmittingTransaction = false;
         showLoading(false);
     }
 }

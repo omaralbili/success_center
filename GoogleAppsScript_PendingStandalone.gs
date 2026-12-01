@@ -48,6 +48,15 @@ function doPost(e) {
 
     var action = data.action;
     var ss = SpreadsheetApp.getActiveSpreadsheet();
+    var clientTxId = (data.clientTxId || "").toString().trim();
+    if (clientTxId && action === "addPendingTransaction") {
+      try {
+        var cachedRes = CacheService.getScriptCache().get("PEND_TX_" + clientTxId);
+        if (cachedRes) {
+          return ContentService.createTextOutput(cachedRes).setMimeType(ContentService.MimeType.JSON);
+        }
+      } catch (cacheErr) {}
+    }
 
     // 1. إضافة طلب دفع معلق وحفظ إيصاله في المجلد التلقائي
     if (action === "addPendingTransaction") {
@@ -68,7 +77,7 @@ function doPost(e) {
       // التحقق من وجود طلب معلق مسبقاً لنفس الطالب والمعلم والصف في نفس الشهر
       var dupCheck = checkExistingPending(pendingSheet, studentName, teachersStr, category, grade, items, dateStr);
       if (dupCheck.isDuplicate) {
-        return createResponse({
+        return savePendingIdempotentResponse(clientTxId, {
           status: "duplicate",
           message: "تنبيه: يوجد طلب دفع معلق بالفعل للطالب (" + studentName + ") لدى الأستاذ/ (" + dupCheck.teacherName + ") لشهر (" + dupCheck.month + ") برقم (" + dupCheck.requestId + "). تم منع إرسال طلب مكرر."
         });
@@ -92,7 +101,7 @@ function doPost(e) {
         itemsJson
       ]);
 
-      return createResponse({
+      return savePendingIdempotentResponse(clientTxId, {
         status: "success",
         message: "تم تسجيل طلب الدفع بنجاح وهو قيد المراجعة.",
         requestId: reqId,
@@ -423,9 +432,28 @@ function extractYearMonth(rawDate, fallbackToCurrent) {
   return fallbackToCurrent ? Utilities.formatDate(new Date(), "GMT+2", "yyyy-MM") : "";
 }
 
+function savePendingIdempotentResponse(clientTxId, payloadObj) {
+  var jsonStr = JSON.stringify(payloadObj);
+  if (clientTxId) {
+    try {
+      CacheService.getScriptCache().put("PEND_TX_" + clientTxId, jsonStr, 600);
+    } catch (e) {}
+  }
+  return ContentService
+    .createTextOutput(jsonStr)
+    .setMimeType(ContentService.MimeType.JSON);
+}
+
 function normalizeGradeForDup(g) {
   if (!g) return "";
-  return normalizeArabic(g.toString().replace(/^(الصف|صف)\s+/g, '')).replace(/^ال/, '');
+  var s = normalizeArabic(g.toString().replace(/^(الصف|صف)\s+/g, '')).replace(/^ال/, '');
+  s = s.replace(/^(اولى|اولي)$/, 'اول')
+       .replace(/^(ثانيه|تانيه|ثاني|تاني)$/, 'ثاني')
+       .replace(/^(ثالثه|تالته|ثالث|تالت)$/, 'ثالث')
+       .replace(/^(رابعه)$/, 'رابع')
+       .replace(/^(خامسه)$/, 'خامس')
+       .replace(/^(سادسه)$/, 'سادس');
+  return s;
 }
 
 /**

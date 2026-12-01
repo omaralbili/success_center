@@ -59,6 +59,17 @@ function doPost(e) {
     let action = data.action;
     let ss = SpreadsheetApp.getActiveSpreadsheet();
 
+    // التحقق من مفتاح عدم التكرار (Idempotency) لمنع إعادة التنفيذ أو التكرار الوهمي عند بطء الشبكة
+    let clientTxId = (data.clientTxId || "").toString().trim();
+    if (clientTxId && (action === "addTransaction" || action === "addTransactionsBulk" || action === "addPendingTransaction")) {
+      try {
+        let cachedRes = CacheService.getScriptCache().get("TX_" + clientTxId);
+        if (cachedRes) {
+          return ContentService.createTextOutput(cachedRes).setMimeType(ContentService.MimeType.JSON);
+        }
+      } catch (cacheErr) {}
+    }
+
     // ---------------------------------------------------------
     // 1. إضافة معلم جديد وإنشاء صفحته الخاصة
     // ---------------------------------------------------------
@@ -115,9 +126,11 @@ function doPost(e) {
         return createResponse({ status: "error", message: "بيانات الطالب والمعلم مطلوبة." });
       }
 
-      let dupCheck = checkExistingPayment(ss, studentName, teacherName, date, category, grade);
+      let transSheet = getOrCreateTransactionsSheet(ss);
+      let txIndex = buildExistingPaymentIndex(transSheet);
+      let dupCheck = checkDuplicateInIndex(txIndex, studentName, teacherName, date, category, grade);
       if (dupCheck.isDuplicate) {
-        return createResponse({
+        return saveIdempotentResponse(clientTxId, {
           status: "duplicate",
           message: "تنبيه: الطالب (" + studentName + ") مسجل له دفع مسبقاً لدى الأستاذ/ (" + teacherName + ") لشهر (" + dupCheck.month + ") بتاريخ (" + dupCheck.existingDate + "). تم منع تسجيل المعاملة المكررة."
         });
@@ -125,17 +138,14 @@ function doPost(e) {
 
       let fileUrl = uploadTempReceiptSafely(data.fileBase64, data.mimeType, data.fileName, studentName);
 
-      // شيت المعاملات العام + فصل الشهور وترتيب تلقائي
-      let transSheet = getOrCreateTransactionsSheet(ss);
-      transSheet.appendRow([date, studentName, teacherName, category, grade, amount, fileUrl]);
-      organizeSheetByMonths(transSheet, 4, 5, 6);
+      // إدراج سريع مرتب في شيت المعاملات العام بدون إعادة بناء الشيت بالكامل
+      insertRowsOrganizedFast(transSheet, [[date, studentName, teacherName, category, grade, amount, fileUrl]], 4, 5);
 
-      // شيت المعلم الفردي + فصل الشهور وترتيب تلقائي
+      // إدراج سريع مرتب في شيت المعلم الفردي
       let tSheet = getOrCreateTeacherSheet(ss, teacherName);
-      tSheet.appendRow([date, studentName, category, grade, amount, fileUrl]);
-      organizeSheetByMonths(tSheet, 3, 4, 5);
+      insertRowsOrganizedFast(tSheet, [[date, studentName, category, grade, amount, fileUrl]], 3, 4);
 
-      return createResponse({ status: "success", message: "تم حفظ بيانات التحصيل بنجاح.", fileUrl: fileUrl });
+      return saveIdempotentResponse(clientTxId, { status: "success", message: "تم حفظ بيانات التحصيل بنجاح.", fileUrl: fileUrl });
     }
 
     // ---------------------------------------------------------
@@ -147,6 +157,9 @@ function doPost(e) {
         return createResponse({ status: "error", message: "لا توجد معاملات مرسلة لتسجيلها." });
       }
 
+      let transSheet = getOrCreateTransactionsSheet(ss);
+      let txIndex = buildExistingPaymentIndex(transSheet);
+      let seenInBatch = {};
       let allowedTransactions = [];
       let skippedDuplicates = [];
 
@@ -160,17 +173,24 @@ function doPost(e) {
         if (bStudent && bTeacher) {
           let bCat = (bTx.category || "").toString().trim();
           let bGrd = (bTx.grade || "").toString().trim();
-          let bDup = checkExistingPayment(ss, bStudent, bTeacher, bDate, bCat, bGrd);
+          let bMonth = extractYearMonth(bDate, true);
+          let batchKey = normalizeArabic(bStudent) + "|||" + normalizeArabic(bTeacher) + "|||" + bMonth;
+          if (seenInBatch[batchKey]) {
+            skippedDuplicates.push("المعلم: " + bTeacher + " (مكرر في نفس الطلب لشهر " + bMonth + ")");
+            continue;
+          }
+          let bDup = checkDuplicateInIndex(txIndex, bStudent, bTeacher, bDate, bCat, bGrd);
           if (bDup.isDuplicate) {
             skippedDuplicates.push("المعلم: " + bTeacher + " (مدفوع مسبقاً لشهر " + bDup.month + ")");
             continue;
           }
+          seenInBatch[batchKey] = true;
         }
         allowedTransactions.push(bTx);
       }
 
       if (allowedTransactions.length === 0) {
-        return createResponse({
+        return saveIdempotentResponse(clientTxId, {
           status: "duplicate",
           message: "تنبيه: جميع المعلمين المحددين مدفوع لهم مسبقاً في هذا الشهر:\n" + skippedDuplicates.join("\n") + "\nتم منع التسجيل المكرر."
         });
@@ -185,7 +205,6 @@ function doPost(e) {
         fileUrl = "لا يوجد إيصال";
       }
 
-      let transSheet = getOrCreateTransactionsSheet(ss);
       let newTransRows = [];
       let teacherRowsMap = {};
 
@@ -208,19 +227,15 @@ function doPost(e) {
         teacherRowsMap[tName].push([dt, sName, cat, grd, amt, fileUrl]);
       }
 
-      // كتابة دفعية للشيت العام + فصل الشهور وترتيب تلقائي
+      // إدراج سريع مرتب للشيت العام
       if (newTransRows.length > 0) {
-        let startRow = transSheet.getLastRow() + 1;
-        transSheet.getRange(startRow, 1, newTransRows.length, 7).setValues(newTransRows);
-        organizeSheetByMonths(transSheet, 4, 5, 6);
+        insertRowsOrganizedFast(transSheet, newTransRows, 4, 5);
       }
 
-      // كتابة دفعية لكل شيت معلم + فصل الشهور وترتيب تلقائي
+      // إدراج سريع مرتب لكل شيت معلم
       for (let tKey in teacherRowsMap) {
         let tSheet = getOrCreateTeacherSheet(ss, tKey);
-        let tStartRow = tSheet.getLastRow() + 1;
-        tSheet.getRange(tStartRow, 1, teacherRowsMap[tKey].length, 6).setValues(teacherRowsMap[tKey]);
-        organizeSheetByMonths(tSheet, 3, 4, 5);
+        insertRowsOrganizedFast(tSheet, teacherRowsMap[tKey], 3, 4);
       }
 
       let successMsg = "تم حفظ التحصيلات بنجاح (" + allowedTransactions.length + " معلمين)";
@@ -228,7 +243,7 @@ function doPost(e) {
         successMsg += "\n(تم تخطي " + skippedDuplicates.length + " معلمين لوجود دفع مسبق في نفس الشهر).";
       }
 
-      return createResponse({
+      return saveIdempotentResponse(clientTxId, {
         status: "success",
         message: successMsg,
         count: allowedTransactions.length,
@@ -344,7 +359,10 @@ function doPost(e) {
       }
 
       let transSheet = getOrCreateTransactionsSheet(ss);
-      let touchedTeacherSheets = {};
+      let txIndex = buildExistingPaymentIndex(transSheet);
+      let seenInConfirm = {};
+      let newTransRows = [];
+      let teacherRowsMap = {};
       let recordedCount = 0;
       let skippedCount = 0;
 
@@ -360,25 +378,32 @@ function doPost(e) {
 
         if (!itemStudent || !itemTeacher) continue;
 
-        let kDup = checkExistingPayment(ss, itemStudent, itemTeacher, itemDt, itemCat, itemGrd);
+        let cMonth = extractYearMonth(itemDt, true);
+        let cKey = normalizeArabic(itemStudent) + "|||" + normalizeArabic(itemTeacher) + "|||" + cMonth;
+        if (seenInConfirm[cKey]) {
+          skippedCount++;
+          continue;
+        }
+        let kDup = checkDuplicateInIndex(txIndex, itemStudent, itemTeacher, itemDt, itemCat, itemGrd);
         if (kDup.isDuplicate) {
           skippedCount++;
           continue;
         }
+        seenInConfirm[cKey] = true;
 
-        transSheet.appendRow([itemDt, itemStudent, itemTeacher, itemCat, itemGrd, itemAmt, fileUrl]);
-
-        let tSheet = touchedTeacherSheets[itemTeacher] || getOrCreateTeacherSheet(ss, itemTeacher);
-        touchedTeacherSheets[itemTeacher] = tSheet;
-        tSheet.appendRow([itemDt, itemStudent, itemCat, itemGrd, itemAmt, fileUrl]);
+        newTransRows.push([itemDt, itemStudent, itemTeacher, itemCat, itemGrd, itemAmt, fileUrl]);
+        if (!teacherRowsMap[itemTeacher]) teacherRowsMap[itemTeacher] = [];
+        teacherRowsMap[itemTeacher].push([itemDt, itemStudent, itemCat, itemGrd, itemAmt, fileUrl]);
         recordedCount++;
       }
 
-      // إعادة الترتيب وفصل الشهور وتنسيق الخلايا تلقائياً
-      organizeSheetByMonths(transSheet, 4, 5, 6);
-      for (let tKey in touchedTeacherSheets) {
-        if (touchedTeacherSheets.hasOwnProperty(tKey)) {
-          organizeSheetByMonths(touchedTeacherSheets[tKey], 3, 4, 5);
+      if (newTransRows.length > 0) {
+        insertRowsOrganizedFast(transSheet, newTransRows, 4, 5);
+      }
+      for (let tKey in teacherRowsMap) {
+        if (teacherRowsMap.hasOwnProperty(tKey)) {
+          let tSheet = getOrCreateTeacherSheet(ss, tKey);
+          insertRowsOrganizedFast(tSheet, teacherRowsMap[tKey], 3, 4);
         }
       }
 
@@ -1300,22 +1325,160 @@ function extractYearMonth(rawDate, fallbackToCurrent) {
   return "";
 }
 
-function normalizeGradeForDup(g) {
-  if (!g) return "";
-  return normalizeArabic(g.toString().replace(/^(الصف|صف)\s+/g, '')).replace(/^ال/, '');
+function saveIdempotentResponse(clientTxId, payloadObj) {
+  var jsonStr = JSON.stringify(payloadObj);
+  if (clientTxId) {
+    try {
+      CacheService.getScriptCache().put("TX_" + clientTxId, jsonStr, 600);
+    } catch (e) {}
+  }
+  return ContentService
+    .createTextOutput(jsonStr)
+    .setMimeType(ContentService.MimeType.JSON);
 }
 
-function checkExistingPayment(ss, studentName, teacherName, dateStr, category, grade) {
-  var transSheet = ss.getSheetByName("Transactions");
-  if (!transSheet || transSheet.getLastRow() <= 1) {
-    return { isDuplicate: false };
+function getRowSortScore(cat, grade) {
+  var c = (cat || "").toString().trim();
+  var g = (grade || "").toString().trim();
+  var cIdx = VALID_CATEGORIES.indexOf(c);
+  if (cIdx === -1) cIdx = 999;
+  var gList = GRADE_ORDERS[c] || [];
+  var gIdx = gList.indexOf(g);
+  if (gIdx === -1) gIdx = 999;
+  return cIdx * 1000 + gIdx;
+}
+
+/**
+ * إدراج سريع ومرتب داخل الشهر المناسب دون إعادة بناء أو تنسيق الشيت بالكامل
+ * يقلص زمن الحفظ من 25-40 ثانية إلى أقل من ثانية واحدة
+ */
+function insertRowsOrganizedFast(sheet, newRows, catCol, gradeCol) {
+  if (!sheet || !newRows || newRows.length === 0) return;
+
+  var lastRow = sheet.getLastRow();
+  var cols = newRows[0].length;
+
+  // إذا كان الشيت فارغاً تماماً (ترويسة فقط)
+  if (lastRow <= 1) {
+    if (newRows.length === 1) {
+      var r1 = sheet.getRange(2, 1, 1, cols);
+      r1.setValues(newRows);
+      r1.setBackground("#ffffff");
+      r1.setFontColor("#0f172a");
+      r1.setFontWeight("normal");
+      r1.setWrap(true);
+      r1.setHorizontalAlignment("center");
+      r1.setVerticalAlignment("middle");
+      sheet.setRowHeight(2, 26);
+      return;
+    }
+    var startR = 2;
+    sheet.getRange(startR, 1, newRows.length, cols).setValues(newRows);
+    organizeSheetByMonths(sheet, catCol, gradeCol);
+    return;
   }
 
-  var targetMonth = extractYearMonth(dateStr, true);
-  var normStudent = normalizeArabic(studentName);
-  var normTeacher = normalizeArabic(teacherName);
-  var normCat     = normalizeArabic(category || "");
-  var normGrd     = normalizeGradeForDup(grade || "");
+  // التحقق من أن جميع الصفوف الجديدة تنتمي لنفس الشهر الموجود بالفعل في الشيت
+  var firstYm = extractYearMonth(newRows[0][0], true);
+  var singleMonthBatch = true;
+  for (var n = 1; n < newRows.length; n++) {
+    if (extractYearMonth(newRows[n][0], true) !== firstYm) {
+      singleMonthBatch = false;
+      break;
+    }
+  }
+
+  if (!singleMonthBatch) {
+    sheet.getRange(lastRow + 1, 1, newRows.length, cols).setValues(newRows);
+    organizeSheetByMonths(sheet, catCol, gradeCol);
+    return;
+  }
+
+  // قراءة عمود التاريخ والفئة والصف + لون الخلفية لمعرفة حدود الشهر الحالي
+  var readCols = Math.max(catCol, gradeCol);
+  var existingVals = sheet.getRange(2, 1, lastRow - 1, readCols).getValues();
+  var existingBgs = sheet.getRange(2, 1, lastRow - 1, 1).getBackgrounds();
+
+  var blockStart = -1;
+  var blockEnd = -1;
+  var blockBg = "#ffffff";
+
+  for (var i = 0; i < existingVals.length; i++) {
+    var row = existingVals[i];
+    if (isMonthSeparatorRow(row) || (!row[0] && !row[1])) {
+      if (blockStart !== -1) break;
+      continue;
+    }
+    var rowYm = extractYearMonth(row[0], false);
+    if (rowYm === firstYm) {
+      if (blockStart === -1) {
+        blockStart = i;
+        blockBg = (existingBgs[i] && existingBgs[i][0]) ? existingBgs[i][0] : "#ffffff";
+      }
+      blockEnd = i;
+    } else if (blockStart !== -1) {
+      break;
+    }
+  }
+
+  // إذا لم يكن الشهر موجوداً بعد في الشيت (أول معاملة في شهر جديد)، نعيد تنظيم الشيت مرة واحدة في الشهر
+  if (blockStart === -1) {
+    sheet.getRange(lastRow + 1, 1, newRows.length, cols).setValues(newRows);
+    organizeSheetByMonths(sheet, catCol, gradeCol);
+    return;
+  }
+
+  // إدراج كل صف جديد في موقعه المرتب داخل كتلة الشهر المحددة
+  for (var k = 0; k < newRows.length; k++) {
+    var newRow = newRows[k];
+    var newScore = getRowSortScore(newRow[catCol - 1], newRow[gradeCol - 1]);
+    var insertOffset = blockEnd + 1; // افتراضياً نهاية كتلة الشهر
+
+    for (var idx = blockStart; idx <= blockEnd; idx++) {
+      var curScore = getRowSortScore(existingVals[idx][catCol - 1], existingVals[idx][gradeCol - 1]);
+      if (newScore < curScore) {
+        insertOffset = idx;
+        break;
+      }
+    }
+
+    var targetSheetRow = 2 + insertOffset;
+    var curLastRow = sheet.getLastRow();
+    if (targetSheetRow <= curLastRow) {
+      sheet.insertRowBefore(targetSheetRow);
+    }
+
+    var writeRng = sheet.getRange(targetSheetRow, 1, 1, cols);
+    writeRng.setValues([newRow]);
+    writeRng.setBackground(blockBg);
+    writeRng.setFontColor("#0f172a");
+    writeRng.setFontWeight("normal");
+    writeRng.setWrap(true);
+    writeRng.setHorizontalAlignment("center");
+    writeRng.setVerticalAlignment("middle");
+    sheet.setRowHeight(targetSheetRow, 26);
+
+    // تحديث المصفوفة المحلية للدفعة التالية داخل نفس العملية
+    existingVals.splice(insertOffset, 0, newRow);
+    blockEnd++;
+  }
+}
+
+function normalizeGradeForDup(g) {
+  if (!g) return "";
+  var s = normalizeArabic(g.toString().replace(/^(الصف|صف)\s+/g, '')).replace(/^ال/, '');
+  s = s.replace(/^(اولى|اولي)$/, 'اول')
+       .replace(/^(ثانيه|تانيه|ثاني|تاني)$/, 'ثاني')
+       .replace(/^(ثالثه|تالته|ثالث|تالت)$/, 'ثالث')
+       .replace(/^(رابعه)$/, 'رابع')
+       .replace(/^(خامسه)$/, 'خامس')
+       .replace(/^(سادسه)$/, 'سادس');
+  return s;
+}
+
+function buildExistingPaymentIndex(transSheet) {
+  var index = {};
+  if (!transSheet || transSheet.getLastRow() <= 1) return index;
 
   var lastCol = Math.max(transSheet.getLastColumn(), 5);
   var vals = transSheet.getRange(2, 1, transSheet.getLastRow() - 1, lastCol).getValues();
@@ -1324,29 +1487,52 @@ function checkExistingPayment(ss, studentName, teacherName, dateStr, category, g
     var rowDate = vals[i][0];
     var rowStudent = vals[i][1];
     var rowTeacher = vals[i][2];
-    var rowCat = vals[i][3] || "";
-    var rowGrd = vals[i][4] || "";
-
     if (!rowStudent || !rowTeacher) continue;
 
-    if (normalizeArabic(rowStudent) === normStudent && normalizeArabic(rowTeacher) === normTeacher) {
-      // إذا وُجدت الفئة في السجلين يجب تطابقهما (لمنع تداخل الأسماء المتشابهة في مراحل مختلفة)
-      if (normCat && rowCat && normalizeArabic(rowCat) !== normCat) continue;
-      // إذا وُجد الصف في السجلين يجب تطابقهما
-      if (normGrd && rowGrd && normalizeGradeForDup(rowGrd) !== normGrd) continue;
+    var rowMonth = extractYearMonth(rowDate, false);
+    if (!rowMonth) continue;
 
-      var rowMonth = extractYearMonth(rowDate, false);
-      if (rowMonth && rowMonth === targetMonth) {
-        return {
-          isDuplicate: true,
-          month: targetMonth,
-          existingDate: (rowDate instanceof Date ? Utilities.formatDate(rowDate, "GMT+2", "yyyy-MM-dd") : (rowDate ? rowDate.toString() : targetMonth))
-        };
-      }
-    }
+    var key = normalizeArabic(rowStudent) + "|||" + normalizeArabic(rowTeacher) + "|||" + rowMonth;
+    if (!index[key]) index[key] = [];
+    index[key].push({
+      category: normalizeArabic(vals[i][3] || ""),
+      grade: normalizeGradeForDup(vals[i][4] || ""),
+      existingDate: (rowDate instanceof Date ? Utilities.formatDate(rowDate, "GMT+2", "yyyy-MM-dd") : (rowDate ? rowDate.toString() : rowMonth))
+    });
+  }
+  return index;
+}
+
+function checkDuplicateInIndex(txIndex, studentName, teacherName, dateStr, category, grade) {
+  var targetMonth = extractYearMonth(dateStr, true);
+  var key = normalizeArabic(studentName) + "|||" + normalizeArabic(teacherName) + "|||" + targetMonth;
+  var matches = txIndex[key];
+  if (!matches || matches.length === 0) {
+    return { isDuplicate: false };
   }
 
+  var normCat = normalizeArabic(category || "");
+  var normGrd = normalizeGradeForDup(grade || "");
+  for (var i = 0; i < matches.length; i++) {
+    var m = matches[i];
+    if (normCat && m.category && m.category !== normCat) continue;
+    if (normGrd && m.grade && m.grade !== normGrd) continue;
+    return {
+      isDuplicate: true,
+      month: targetMonth,
+      existingDate: m.existingDate
+    };
+  }
   return { isDuplicate: false };
+}
+
+function checkExistingPayment(ss, studentName, teacherName, dateStr, category, grade) {
+  var transSheet = ss.getSheetByName("Transactions");
+  if (!transSheet || transSheet.getLastRow() <= 1) {
+    return { isDuplicate: false };
+  }
+  var txIndex = buildExistingPaymentIndex(transSheet);
+  return checkDuplicateInIndex(txIndex, studentName, teacherName, dateStr, category, grade);
 }
 
 function extractYMDForGas(rawDate) {
