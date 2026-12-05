@@ -425,6 +425,7 @@ async function confirmPayment(requestId, studentName) {
         }
 
         allPendingRequests = allPendingRequests.filter(r => r.requestId !== requestId);
+        savePendingCache(allPendingRequests);
         renderPendingCards(allPendingRequests);
 
     } catch (err) {
@@ -456,6 +457,7 @@ async function rejectPayment(requestId, studentName) {
         if (resJson && resJson.status === "success") {
             showToast(`تم رفض طلب الطالب (${studentName}) بنجاح ومسحه من القائمة.`, "info");
             allPendingRequests = allPendingRequests.filter(r => r.requestId !== requestId);
+            savePendingCache(allPendingRequests);
             renderPendingCards(allPendingRequests);
         } else {
             showToast(resJson.message || "حدث خطأ أثناء رفض العملية.", "danger");

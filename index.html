@@ -465,38 +465,42 @@
         <div class="grid-2">
             <div>
                 <label><i class="fa-solid fa-chalkboard-user"></i> المعلم:</label>
-                <select id="clearTeacherSelect">
+                <select id="clearTeacherSelect" onchange="renderClearDuesGradesUI()">
                     <option value="">-- اختر المعلم --</option>
                 </select>
             </div>
             <div>
                 <label><i class="fa-solid fa-calendar-check"></i> شهر التصفية (الذي استلمه المعلم):</label>
-                <input type="month" id="clearMonthInput">
+                <input type="month" id="clearMonthInput" onchange="renderClearDuesGradesUI()">
             </div>
         </div>
 
-        <div class="grid-2">
-            <div>
-                <label><i class="fa-solid fa-layer-group"></i> الفئة الدراسية:</label>
-                <select id="clearCategorySelect" onchange="updateGrades('clearCategorySelect', 'clearGradeSelect')">
-                    <option value="">-- اختر الفئة --</option>
-                    <option value="ابتدائي">ابتدائي</option>
-                    <option value="ابتدائي لغات">ابتدائي لغات</option>
-                    <option value="اعدادي">إعدادي</option>
-                    <option value="اعدادي لغات">إعدادي لغات</option>
-                    <option value="ثانوي">ثانوي</option>
-                    <option value="ثانوي لغات">ثانوي لغات</option>
-                </select>
-            </div>
-            <div>
-                <label><i class="fa-solid fa-book-open"></i> الصف الدراسي:</label>
-                <select id="clearGradeSelect">
-                    <option value="">-- اختر الصف أولاً --</option>
-                </select>
-            </div>
+        <div style="margin-top: 12px;">
+            <label><i class="fa-solid fa-layer-group"></i> الفئة الدراسية:</label>
+            <select id="clearCategorySelect" onchange="renderClearDuesGradesUI()">
+                <option value="__ALL__">✨ كل الفئات المستحقة تلقائياً (تظهر الفرق التي لها مبالغ فقط)</option>
+                <option value="ابتدائي">ابتدائي</option>
+                <option value="ابتدائي لغات">ابتدائي لغات</option>
+                <option value="اعدادي">إعدادي</option>
+                <option value="اعدادي لغات">إعدادي لغات</option>
+                <option value="ثانوي">ثانوي</option>
+                <option value="ثانوي لغات">ثانوي لغات</option>
+            </select>
         </div>
 
-        <button class="btn-warning" onclick="clearTeacherDues()"><i class="fa-solid fa-broom"></i> تصفية حساب هذه الفرقة</button>
+        <div id="clearGradesWrapper" style="margin-top: 14px; display: none;">
+            <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; margin-bottom: 8px;">
+                <label style="margin: 0;"><i class="fa-solid fa-list-check"></i> اختر الصفوف المراد تصفيتها معاً:</label>
+                <div style="display: flex; gap: 8px;">
+                    <button type="button" onclick="toggleAllClearGrades(true)" style="padding: 5px 12px; font-size: 12px; border-radius: 8px; border: 1px solid #f59e0b; background: rgba(245,158,11,0.12); color: #b45309; cursor: pointer; font-weight: 700;">تحديد الكل</button>
+                    <button type="button" onclick="toggleAllClearGrades(false)" style="padding: 5px 12px; font-size: 12px; border-radius: 8px; border: 1px solid var(--border-color, #cbd5e1); background: transparent; color: var(--text-muted, #64748b); cursor: pointer; font-weight: 700;">إلغاء الكل</button>
+                </div>
+            </div>
+            <div id="clearGradesCheckboxesContainer" style="display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 10px;"></div>
+            <div id="clearDuesLiveSummary" style="margin-top: 10px; padding: 10px 14px; border-radius: 10px; background: rgba(245,158,11,0.12); border: 1px solid rgba(245,158,11,0.35); font-size: 13.5px; font-weight: 700; display: none;"></div>
+        </div>
+
+        <button class="btn-warning" style="margin-top: 14px;" onclick="clearTeacherDues()"><i class="fa-solid fa-broom"></i> تصفية حساب الصفوف المحددة</button>
     </div>
 
     <!-- قسم لوحة التحكم والإحصائيات الشاملة والأرباح (خاص بالإدارة فقط) -->

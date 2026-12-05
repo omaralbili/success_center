@@ -509,6 +509,11 @@ function setDefaultDateTime() {
         now.setMinutes(now.getMinutes() - now.getTimezoneOffset());
         dateInput.value = now.toISOString().slice(0, 16);
     }
+    const clearMonthEl = document.getElementById("clearMonthInput");
+    if (clearMonthEl && !clearMonthEl.value) {
+        const now = new Date();
+        clearMonthEl.value = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+    }
 }
 
 function updateGrades(catId, gradeId) {
@@ -950,7 +955,7 @@ function toggleSelectAllTeachers(select) {
         const check = document.getElementById(`teacherCheck_${idx}`);
         const card = document.getElementById(`teacherCard_${idx}`);
         const amountInput = document.getElementById(`teacherAmount_${idx}`);
-        if (check) {
+        if (check && !check.disabled) {
             check.checked = select;
             if (card) {
                 if (select) card.classList.add('active');
@@ -1302,7 +1307,7 @@ function normalizeGradeClient(g) {
     if (!g) return "";
     let s = normalizeArabicName(String(g).replace(/^(الصف|صف)\s+/g, '')).replace(/^ال/, '');
     s = s.replace(/^(اولى|اولي)$/, 'اول')
-         .replace(/^(ثانيه|تانيه|ثاني|تاني)$/, 'ثاني')
+         .replace(/^(ثانىه|تانىه|ثانى|تانى)$/, 'ثانى')
          .replace(/^(ثالثه|تالته|ثالث|تالت)$/, 'ثالث')
          .replace(/^(رابعه)$/, 'رابع')
          .replace(/^(خامسه)$/, 'خامس')
@@ -1855,18 +1860,195 @@ function resetPaymentForm() {
     }
 }
 
-async function clearTeacherDues() {
-    const tName = document.getElementById("clearTeacherSelect").value;
-    const cat = document.getElementById("clearCategorySelect").value;
-    const grade = document.getElementById("clearGradeSelect").value;
-    const monthVal = document.getElementById("clearMonthInput") ? document.getElementById("clearMonthInput").value : "";
+async function renderClearDuesGradesUI() {
+    const tName = document.getElementById("clearTeacherSelect")?.value || "";
+    const monthVal = document.getElementById("clearMonthInput")?.value || "";
+    const catVal = document.getElementById("clearCategorySelect")?.value || "__ALL__";
+    const wrapper = document.getElementById("clearGradesWrapper");
+    const container = document.getElementById("clearGradesCheckboxesContainer");
+    const summaryEl = document.getElementById("clearDuesLiveSummary");
 
-    if (!tName || !cat || !grade || !monthVal) {
-        showToast("يرجى تحديد المعلم والشهر والفئة والصف الدراسي أولاً!", "warning");
+    if (!wrapper || !container) return;
+    if (!tName || !monthVal) {
+        wrapper.style.display = "none";
+        if (summaryEl) summaryEl.style.display = "none";
         return;
     }
 
-    if (confirm(`تصفير حساب أستاذ/ ${tName} لشهر (${monthVal}) لفرقة ${cat} (الصف ${grade})؟`)) {
+    wrapper.style.display = "block";
+    if (tName && !Array.isArray(_txCache.data)) {
+        container.innerHTML = `<div style="grid-column:1/-1;padding:12px;text-align:center;color:var(--text-muted);font-size:13px;"><i class="fa-solid fa-spinner fa-spin"></i> جاري حساب مستحقات المعلم...</div>`;
+        await preloadTransactionsCache(false);
+    }
+
+    const normTeacher = normalizeArabicName(tName);
+    const statsMap = {}; // key: normCat|||normGrd -> { category, grade, count, total }
+    const teacherCategories = new Set();
+
+    if (tName && Array.isArray(_txCache.data)) {
+        for (let i = 0; i < _txCache.data.length; i++) {
+            const row = _txCache.data[i];
+            const rTeacher = normalizeArabicName(row.teacherName || row['المعلم'] || "");
+            if (rTeacher !== normTeacher) continue;
+
+            const rCat = (row.category || row['الفئة'] || "").trim();
+            if (rCat) teacherCategories.add(rCat);
+
+            const rMonth = extractYearMonthClient(row.date || row['التاريخ'] || "", false);
+            if (monthVal && rMonth !== monthVal) continue;
+
+            const amt = parseFloat(toEnglishNumerals(String(row.amount || "0"))) || 0;
+            if (amt <= 0) continue;
+
+            const rGrd = (row.grade || row['الصف'] || "").trim();
+            if (!rCat || !rGrd) continue;
+
+            const key = `${normalizeArabicName(rCat)}|||${normalizeGradeClient(rGrd)}`;
+            if (!statsMap[key]) {
+                statsMap[key] = { category: rCat, grade: rGrd, count: 0, total: 0 };
+            }
+            statsMap[key].count++;
+            statsMap[key].total += amt;
+        }
+    }
+
+    // إضافة الفئات المسجلة للمعلم في قاعدة بيانات الطلاب أيضاً لضمان ظهور جميع صفوفه دائماً
+    if (tName && Array.isArray(allStudentsList)) {
+        for (let s = 0; s < allStudentsList.length; s++) {
+            const st = allStudentsList[s];
+            if (normalizeArabicName(st.teacherName || "") === normTeacher && st.category) {
+                teacherCategories.add(st.category.trim());
+            }
+        }
+    }
+
+    let itemsToShow = [];
+    if (catVal === "__ALL__") {
+        // إظهار كل الصفوف الخاصة بفئات هذا المعلم (سواء لها مبالغ أو مصفّرة) ليتمكن من اختيار صف وترك صف
+        const addedKeys = new Set();
+        teacherCategories.forEach(catName => {
+            const matchedCatKey = Object.keys(gradesData).find(k => normalizeArabicName(k) === normalizeArabicName(catName)) || catName;
+            const gradeList = gradesData[matchedCatKey] || [];
+            gradeList.forEach(g => {
+                const key = `${normalizeArabicName(matchedCatKey)}|||${normalizeGradeClient(g)}`;
+                if (addedKeys.has(key)) return;
+                addedKeys.add(key);
+                const st = statsMap[key];
+                itemsToShow.push({
+                    category: matchedCatKey,
+                    grade: g,
+                    count: st ? st.count : 0,
+                    total: st ? st.total : 0
+                });
+            });
+        });
+        // إضافة أي صفوف إضافية ظهرت في statsMap ولم تكن ضمن القائمة القياسية
+        Object.keys(statsMap).forEach(k => {
+            if (!addedKeys.has(k)) {
+                addedKeys.add(k);
+                itemsToShow.push(statsMap[k]);
+            }
+        });
+    } else if (gradesData[catVal]) {
+        const normSelectedCat = normalizeArabicName(catVal);
+        itemsToShow = gradesData[catVal].map(g => {
+            const key = `${normSelectedCat}|||${normalizeGradeClient(g)}`;
+            const st = statsMap[key];
+            return {
+                category: catVal,
+                grade: g,
+                count: st ? st.count : 0,
+                total: st ? st.total : 0
+            };
+        });
+    }
+
+    if (itemsToShow.length === 0) {
+        container.innerHTML = `<div style="grid-column:1/-1;padding:12px 14px;border-radius:10px;background:rgba(16,185,129,0.12);border:1px solid rgba(16,185,129,0.35);color:#047857;font-weight:700;font-size:13.5px;"><i class="fa-solid fa-circle-check"></i> لا توجد مبالغ غير مصفّرة للأستاذ/ ${tName} في شهر (${monthVal}).</div>`;
+        if (summaryEl) summaryEl.style.display = "none";
+        return;
+    }
+
+    container.innerHTML = itemsToShow.map((it, idx) => {
+        const hasDues = it.total > 0;
+        const checkedAttr = hasDues ? "checked" : "";
+        const badgeText = hasDues
+            ? `${it.count} طالب • ${it.total.toLocaleString('en-US')} ج.م`
+            : `0 ج.م (مصفّر)`;
+        const badgeColor = hasDues ? "#b45309" : "#64748b";
+        const cardBg = hasDues ? "rgba(245,158,11,0.08)" : "rgba(148,163,184,0.08)";
+        const borderCol = hasDues ? "rgba(245,158,11,0.4)" : "rgba(148,163,184,0.25)";
+
+        return `
+            <label style="display:flex;align-items:flex-start;gap:10px;padding:10px 12px;border-radius:10px;border:1.5px solid ${borderCol};background:${cardBg};cursor:pointer;margin:0;transition:0.15s;">
+                <input type="checkbox" class="clear-grade-checkbox" ${checkedAttr}
+                       data-category="${it.category}"
+                       data-grade="${it.grade}"
+                       data-count="${it.count}"
+                       data-total="${it.total}"
+                       onchange="updateClearDuesLiveSummary()"
+                       style="width:18px;height:18px;margin-top:2px;accent-color:#f59e0b;cursor:pointer;">
+                <div style="display:flex;flex-direction:column;gap:2px;">
+                    <span style="font-weight:800;font-size:13.5px;">${catVal === "__ALL__" ? `${it.category} — ` : ""}${it.grade}</span>
+                    <span style="font-size:12px;font-weight:700;color:${badgeColor};">${badgeText}</span>
+                </div>
+            </label>
+        `;
+    }).join('');
+
+    updateClearDuesLiveSummary();
+}
+
+function toggleAllClearGrades(selectAll) {
+    document.querySelectorAll(".clear-grade-checkbox").forEach(cb => {
+        cb.checked = !!selectAll;
+    });
+    updateClearDuesLiveSummary();
+}
+
+function updateClearDuesLiveSummary() {
+    const summaryEl = document.getElementById("clearDuesLiveSummary");
+    if (!summaryEl) return;
+    const checked = Array.from(document.querySelectorAll(".clear-grade-checkbox:checked"));
+    if (checked.length === 0) {
+        summaryEl.style.display = "none";
+        return;
+    }
+    let totalStudents = 0;
+    let totalAmount = 0;
+    checked.forEach(cb => {
+        totalStudents += parseInt(cb.dataset.count || "0", 10);
+        totalAmount += parseFloat(cb.dataset.total || "0");
+    });
+    summaryEl.style.display = "block";
+    summaryEl.innerHTML = `<i class="fa-solid fa-coins" style="color:#d97706;"></i> المحدد للتصفية: <b>${checked.length}</b> صفوف • <b>${totalStudents}</b> عملية تحصيل • الإجمالي: <b>${totalAmount.toLocaleString('en-US')} ج.م</b>`;
+}
+
+async function clearTeacherDues() {
+    const tName = document.getElementById("clearTeacherSelect")?.value || "";
+    const monthVal = document.getElementById("clearMonthInput")?.value || "";
+    const checkedBoxes = Array.from(document.querySelectorAll(".clear-grade-checkbox:checked"));
+
+    if (!tName || !monthVal) {
+        showToast("يرجى تحديد المعلم وشهر التصفية أولاً!", "warning");
+        return;
+    }
+    if (checkedBoxes.length === 0) {
+        showToast("يرجى تحديد صف دراسي واحد على الأقل للتصفية!", "warning");
+        return;
+    }
+
+    const targets = checkedBoxes.map(cb => ({
+        category: cb.dataset.category,
+        grade: cb.dataset.grade
+    }));
+    let totalAmount = 0;
+    checkedBoxes.forEach(cb => { totalAmount += parseFloat(cb.dataset.total || "0"); });
+
+    const gradesSummary = targets.map(t => `${t.category} (${t.grade})`).join('، ');
+    const confirmMsg = `تصفير حساب أستاذ/ ${tName} لشهر (${monthVal})\n• الصفوف المحددة (${targets.length}): ${gradesSummary}\n• إجمالي المبالغ المصفّرة: ${totalAmount.toLocaleString('en-US')} ج.م\n\nهل أنت متأكد من إتمام التصفية؟`;
+
+    if (confirm(confirmMsg)) {
         showLoading(true);
         try {
             const res = await fetch(SCRIPT_URL, {
@@ -1874,18 +2056,30 @@ async function clearTeacherDues() {
                 body: JSON.stringify({
                     action: "clearDues",
                     teacherName: tName,
-                    category: cat,
-                    grade: grade,
-                    month: monthVal
+                    month: monthVal,
+                    targets: targets
                 })
             });
             const resJson = await res.json().catch(() => null);
-            showToast((resJson && resJson.message) ? resJson.message : `تم تصفير حساب أستاذ/ ${tName} لشهر ${monthVal}!`, "success");
-            ["clearTeacherSelect", "clearCategorySelect"].forEach(id => {
-                const el = document.getElementById(id);
-                if (el) el.value = "";
-            });
-            updateGrades('clearCategorySelect', 'clearGradeSelect');
+            if (!resJson || resJson.status === "error") {
+                showToast((resJson && resJson.message) || "حدث خطأ أثناء تصفية الحساب.", "danger");
+            } else {
+                // تحديث الكاش المحلي فوراً لتصفير المبالغ بدون انتظار إعادة التحميل
+                if (Array.isArray(_txCache.data)) {
+                    const normT = normalizeArabicName(tName);
+                    const targetSet = new Set(targets.map(t => `${normalizeArabicName(t.category)}|||${normalizeGradeClient(t.grade)}`));
+                    _txCache.data.forEach(row => {
+                        if (normalizeArabicName(row.teacherName || row['المعلم'] || "") !== normT) return;
+                        if (extractYearMonthClient(row.date || row['التاريخ'] || "", false) !== monthVal) return;
+                        const k = `${normalizeArabicName(row.category || row['الفئة'] || "")}|||${normalizeGradeClient(row.grade || row['الصف'] || "")}`;
+                        if (targetSet.has(k)) row.amount = "0";
+                    });
+                    saveTxCacheToStorage(_txCache.data);
+                }
+
+                showToast((resJson && resJson.message) ? resJson.message : `تم تصفير حساب أستاذ/ ${tName} لشهر ${monthVal}!`, "success");
+                await renderClearDuesGradesUI();
+            }
         } catch (e) {
             showToast("حدث خطأ أثناء تصفية الحساب.", "danger");
         }

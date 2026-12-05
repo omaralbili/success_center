@@ -119,7 +119,7 @@ function doPost(e) {
       let teacherName = (data.teacherName || "").toString().trim();
       let category    = (data.category || "").toString().trim();
       let grade       = (data.grade || "").toString().trim();
-      let amount      = (data.amount !== undefined ? data.amount : "0").toString().trim();
+      let amount      = (data.amount != null ? data.amount : "0").toString().trim();
       let date        = (data.date || new Date().toLocaleString('ar-EG')).toString().trim();
 
       if (!studentName || !teacherName) {
@@ -174,7 +174,7 @@ function doPost(e) {
           let bCat = (bTx.category || "").toString().trim();
           let bGrd = (bTx.grade || "").toString().trim();
           let bMonth = extractYearMonth(bDate, true);
-          let batchKey = normalizeArabic(bStudent) + "|||" + normalizeArabic(bTeacher) + "|||" + bMonth;
+          let batchKey = normalizeArabic(bStudent) + "|||" + normalizeArabic(bTeacher) + "|||" + normalizeArabic(bCat) + "|||" + normalizeGradeForDup(bGrd) + "|||" + bMonth;
           if (seenInBatch[batchKey]) {
             skippedDuplicates.push("المعلم: " + bTeacher + " (مكرر في نفس الطلب لشهر " + bMonth + ")");
             continue;
@@ -216,7 +216,7 @@ function doPost(e) {
         let tName = (tx.teacherName || "").toString().trim();
         let cat   = (tx.category || "").toString().trim();
         let grd   = (tx.grade || "").toString().trim();
-        let amt   = (tx.amount !== undefined ? tx.amount : "0").toString().trim();
+        let amt   = (tx.amount != null ? tx.amount : "0").toString().trim();
         let dt    = (tx.date || new Date().toLocaleString('ar-EG')).toString().trim();
 
         if (!sName || !tName) continue;
@@ -289,7 +289,7 @@ function doPost(e) {
       sortSheetData(pendingSheet, 5, 6);
       formatSheetCells(pendingSheet);
 
-      return createResponse({
+      return saveIdempotentResponse(clientTxId, {
         status: "success",
         message: "تم تسجيل طلب الدفع بنجاح وهو قيد مراجعة وتأكيد الإدارة.",
         requestId: reqId,
@@ -379,7 +379,7 @@ function doPost(e) {
         if (!itemStudent || !itemTeacher) continue;
 
         let cMonth = extractYearMonth(itemDt, true);
-        let cKey = normalizeArabic(itemStudent) + "|||" + normalizeArabic(itemTeacher) + "|||" + cMonth;
+        let cKey = normalizeArabic(itemStudent) + "|||" + normalizeArabic(itemTeacher) + "|||" + normalizeArabic(itemCat) + "|||" + normalizeGradeForDup(itemGrd) + "|||" + cMonth;
         if (seenInConfirm[cKey]) {
           skippedCount++;
           continue;
@@ -466,16 +466,63 @@ function doPost(e) {
     }
 
     // ---------------------------------------------------------
-    // 4. تصفية حساب معلم (تصفير مبالغ فرقة وشهر معين)
+    // 4. تصفية حساب معلم (تصفير مبالغ فرقة/فرق متعددة وشهر معين)
     // ---------------------------------------------------------
     if (action === "clearDues") {
       let teacherName = (data.teacherName || "").toString().trim();
       let category    = (data.category || "").toString().trim();
       let grade       = (data.grade || "").toString().trim();
+      let gradesArr   = Array.isArray(data.grades) ? data.grades : [];
+      let targetsArr  = Array.isArray(data.targets) ? data.targets : [];
       let targetMonth = (data.month || "").toString().trim(); // YYYY-MM
 
-      if (!teacherName || !category || !grade) {
-        return createResponse({ status: "error", message: "يجب تحديد المعلم والفئة والصف لإتمام التصفية." });
+      // بناء قائمة الأهداف المطلوب تصفيتها (يدعم: مصفوفة targets أو مصفوفة grades أو صف فردي)
+      let normalizedTargets = [];
+      if (targetsArr.length > 0) {
+        for (let t = 0; t < targetsArr.length; t++) {
+          let item = targetsArr[t];
+          if (!item || !item.category || !item.grade) continue;
+          normalizedTargets.push({
+            rawCat: item.category.toString().trim(),
+            rawGrd: item.grade.toString().trim(),
+            normCat: normalizeArabic(item.category),
+            normGrd: normalizeGradeForDup(item.grade)
+          });
+        }
+      } else if (category && gradesArr.length > 0) {
+        for (let g = 0; g < gradesArr.length; g++) {
+          let gVal = (gradesArr[g] || "").toString().trim();
+          if (!gVal) continue;
+          normalizedTargets.push({
+            rawCat: category,
+            rawGrd: gVal,
+            normCat: normalizeArabic(category),
+            normGrd: normalizeGradeForDup(gVal)
+          });
+        }
+      } else if (category && grade) {
+        normalizedTargets.push({
+          rawCat: category,
+          rawGrd: grade,
+          normCat: normalizeArabic(category),
+          normGrd: normalizeGradeForDup(grade)
+        });
+      }
+
+      if (!teacherName || normalizedTargets.length === 0) {
+        return createResponse({ status: "error", message: "يجب تحديد المعلم وصف واحد على الأقل لإتمام التصفية." });
+      }
+
+      let normTeacher = normalizeArabic(teacherName);
+      function isTargetMatch(rCat, rGrd) {
+        let nc = normalizeArabic(rCat || "");
+        let ng = normalizeGradeForDup(rGrd || "");
+        for (let x = 0; x < normalizedTargets.length; x++) {
+          if (normalizedTargets[x].normCat === nc && normalizedTargets[x].normGrd === ng) {
+            return true;
+          }
+        }
+        return false;
       }
 
       let clearedCount = 0;
@@ -488,21 +535,23 @@ function doPost(e) {
         for (let i = 0; i < tData.length; i++) {
           if (isMonthSeparatorRow(tData[i])) continue;
           let rowDate     = tData[i][0];
-          let rowTeacher  = (tData[i][2] || "").toString().trim();
+          let rowTeacher  = normalizeArabic(tData[i][2] || "");
           let rowCategory = (tData[i][3] || "").toString().trim();
           let rowGrade    = (tData[i][4] || "").toString().trim();
 
-          if (rowTeacher === teacherName && rowCategory === category && rowGrade === grade) {
+          if (rowTeacher === normTeacher && isTargetMatch(rowCategory, rowGrade)) {
             if (targetMonth && extractYearMonth(rowDate, false) !== targetMonth) continue;
-            tData[i][5] = 0;
-            clearedCount++;
-            changedTrans = true;
+            let rawAmtNum = parseFloat(tData[i][5]);
+            if (!isNaN(rawAmtNum) && rawAmtNum !== 0) {
+              tData[i][5] = 0;
+              clearedCount++;
+              changedTrans = true;
+            }
           }
         }
 
         if (changedTrans) {
           tRange.setValues(tData);
-          organizeSheetByMonths(transSheet, 4, 5);
         }
       }
 
@@ -518,25 +567,29 @@ function doPost(e) {
           let pCategory = (pData[j][2] || "").toString().trim();
           let pGrade    = (pData[j][3] || "").toString().trim();
 
-          if (pCategory === category && pGrade === grade) {
+          if (isTargetMatch(pCategory, pGrade)) {
             if (targetMonth && extractYearMonth(pDate, false) !== targetMonth) continue;
-            pData[j][4] = 0;
-            changedPersonal = true;
+            let rawPAmtNum = parseFloat(pData[j][4]);
+            if (!isNaN(rawPAmtNum) && rawPAmtNum !== 0) {
+              pData[j][4] = 0;
+              changedPersonal = true;
+            }
           }
         }
 
         if (changedPersonal) {
           pRange.setValues(pData);
-          organizeSheetByMonths(teacherPersonalSheet, 3, 4);
         }
       }
 
+      let summaryLabel = normalizedTargets.map(function(t) { return t.rawCat + " (" + t.rawGrd + ")"; }).join("، ");
       let monthLabel = targetMonth ? (" لشهر " + targetMonth) : " (كل الشهور)";
-      logAuditAction(ss, "تصفية حساب معلم", "المعلم: " + teacherName + " | الفرقة: " + category + " (" + grade + ")" + monthLabel + " | السجلات المصفّرة: " + clearedCount);
+      logAuditAction(ss, "تصفية حساب معلم", "المعلم: " + teacherName + " | الفرق: " + summaryLabel + monthLabel + " | السجلات المصفّرة: " + clearedCount);
 
       return createResponse({
         status: "success",
-        message: "تم تصفية حساب أستاذ/ " + teacherName + " لفرقة " + category + " (" + grade + ")" + monthLabel + " — " + clearedCount + " سجل تم تصفيره."
+        clearedCount: clearedCount,
+        message: "تم تصفية حساب أستاذ/ " + teacherName + " (" + normalizedTargets.length + " صفوف)" + monthLabel + " — " + clearedCount + " سجل تم تصفيره."
       });
     }
 
@@ -1453,8 +1506,12 @@ function insertRowsOrganizedFast(sheet, newRows, catCol, gradeCol) {
     var writeRng = sheet.getRange(targetSheetRow, 1, 1, cols);
     writeRng.setValues([newRow]);
     writeRng.setBackground(blockBg);
-    if (!didInsert) {
-      writeRng.setWrap(true).setHorizontalAlignment("center").setVerticalAlignment("middle");
+    if (!didInsert || targetSheetRow === 2) {
+      writeRng.setFontColor("#0f172a")
+              .setFontWeight("normal")
+              .setWrap(true)
+              .setHorizontalAlignment("center")
+              .setVerticalAlignment("middle");
       sheet.setRowHeight(targetSheetRow, 26);
     }
 
@@ -1468,7 +1525,7 @@ function normalizeGradeForDup(g) {
   if (!g) return "";
   var s = normalizeArabic(g.toString().replace(/^(الصف|صف)\s+/g, '')).replace(/^ال/, '');
   s = s.replace(/^(اولى|اولي)$/, 'اول')
-       .replace(/^(ثانيه|تانيه|ثاني|تاني)$/, 'ثاني')
+       .replace(/^(ثانىه|تانىه|ثانى|تانى)$/, 'ثانى')
        .replace(/^(ثالثه|تالته|ثالث|تالت)$/, 'ثالث')
        .replace(/^(رابعه)$/, 'رابع')
        .replace(/^(خامسه)$/, 'خامس')

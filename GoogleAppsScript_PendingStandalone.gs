@@ -64,7 +64,7 @@ function doPost(e) {
       var teachersStr = (data.teachers || "").toString().trim();
       var category    = (data.category || "").toString().trim();
       var grade       = (data.grade || "").toString().trim();
-      var totalAmount = (data.totalAmount !== undefined ? data.totalAmount : "0").toString().trim();
+      var totalAmount = (data.totalAmount != null ? data.totalAmount : "0").toString().trim();
       var dateStr     = (data.date || new Date().toLocaleString('ar-EG')).toString().trim();
       var items       = data.items || [];
 
@@ -448,7 +448,7 @@ function normalizeGradeForDup(g) {
   if (!g) return "";
   var s = normalizeArabic(g.toString().replace(/^(الصف|صف)\s+/g, '')).replace(/^ال/, '');
   s = s.replace(/^(اولى|اولي)$/, 'اول')
-       .replace(/^(ثانيه|تانيه|ثاني|تاني)$/, 'ثاني')
+       .replace(/^(ثانىه|تانىه|ثانى|تانى)$/, 'ثانى')
        .replace(/^(ثالثه|تالته|ثالث|تالت)$/, 'ثالث')
        .replace(/^(رابعه)$/, 'رابع')
        .replace(/^(خامسه)$/, 'خامس')
