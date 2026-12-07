@@ -615,10 +615,22 @@
                 <div id="inquiryDropdown" class="autocomplete-dropdown"></div>
             </div>
 
+            <!-- تحديد الشهر لمنع تداخل دفعات الشهور -->
+            <div style="display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 10px; margin: 14px 0 16px 0;">
+                <label for="inquiryMonthInput" style="font-weight: 800; font-size: 13.5px; color: var(--text-title); margin: 0; display: inline-flex; align-items: center; gap: 6px;">
+                    <i class="fa-solid fa-calendar-check" style="color: #6366f1;"></i>
+                    <span>شهر الاستعلام:</span>
+                </label>
+                <input type="month" id="inquiryMonthInput" onchange="onInquiryMonthChange(this.value)" style="padding: 8px 14px; border-radius: 10px; border: 1.5px solid #6366f1; background: var(--input-bg, #fff); color: var(--text-color); font-family: inherit; font-weight: 800; font-size: 14px; outline: none; width: auto;">
+                <button type="button" id="btnInqThisMonth" onclick="selectInquiryQuickMonth(0)" style="margin: 0; padding: 8px 14px; font-size: 13px; border-radius: 10px; border: 1.5px solid #6366f1; background: #6366f1; color: #fff; font-weight: 700; cursor: pointer;">هذا الشهر</button>
+                <button type="button" id="btnInqLastMonth" onclick="selectInquiryQuickMonth(-1)" style="margin: 0; padding: 8px 14px; font-size: 13px; border-radius: 10px; border: 1.5px solid var(--border-color); background: var(--card-bg); color: var(--text-title); font-weight: 700; cursor: pointer;">الشهر الماضي</button>
+                <button type="button" id="btnInqAllMonths" onclick="selectInquiryQuickMonth('all')" style="margin: 0; padding: 8px 14px; font-size: 13px; border-radius: 10px; border: 1.5px solid var(--border-color); background: var(--card-bg); color: var(--text-title); font-weight: 700; cursor: pointer;">كل الشهور</button>
+            </div>
+
             <!-- زر تحديث البيانات اليدوي -->
             <button type="button" onclick="loadAllData(true)" style="margin-top: 0; background: var(--card-bg); color: var(--text-title); border: 1.5px solid var(--border-color); box-shadow: none;">
                 <i class="fa-solid fa-rotate"></i>
-                <span>تحديث البيانات من الشيت</span>
+                <span>تحديث البيانات من قاعدة البيانات</span>
             </button>
         </div>
 

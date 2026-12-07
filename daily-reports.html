@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0">
-    <title>التقارير اليومية للمدفوعات والتحصيل - نظام إدارة السنتر</title>
+    <title>لوحة التقارير اليومية والشهرية ومتابعة غير المسددين - نظام إدارة السنتر</title>
 
     <!-- خط Cairo من Google Fonts -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -124,6 +124,139 @@
             .filters-secondary-grid {
                 grid-template-columns: 1fr;
             }
+        }
+
+        /* تبويبات لوحة التحكم (يومي / شهري / غير المسددين) */
+        .dashboard-tabs-bar {
+            display: flex;
+            gap: 10px;
+            flex-wrap: wrap;
+            margin-bottom: 22px;
+            background: var(--card-bg);
+            padding: 10px;
+            border-radius: 16px;
+            border: 1px solid var(--border-color);
+            box-shadow: var(--card-shadow);
+        }
+
+        .dash-tab-btn {
+            flex: 1;
+            min-width: 170px;
+            padding: 12px 16px;
+            border-radius: 12px;
+            border: 1.5px solid transparent;
+            background: transparent;
+            color: var(--text-muted);
+            font-family: var(--font-main);
+            font-size: 14px;
+            font-weight: 800;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            transition: all 0.2s ease;
+        }
+
+        .dash-tab-btn:hover {
+            background: var(--cyan-soft-bg);
+            color: var(--cyan-primary);
+        }
+
+        .dash-tab-btn.active {
+            background: var(--cyan-gradient);
+            color: #ffffff;
+            box-shadow: 0 4px 12px rgba(2, 132, 199, 0.25);
+        }
+
+        .dash-tab-btn.tab-unpaid.active {
+            background: linear-gradient(135deg, #e11d48 0%, #be123c 100%);
+            box-shadow: 0 4px 12px rgba(225, 29, 72, 0.25);
+        }
+
+        .tab-count-pill {
+            background: rgba(255, 255, 255, 0.22);
+            padding: 2px 8px;
+            border-radius: 999px;
+            font-size: 11.5px;
+            font-weight: 800;
+        }
+
+        .dash-tab-btn:not(.active) .tab-count-pill {
+            background: rgba(225, 29, 72, 0.12);
+            color: #e11d48;
+        }
+
+        /* كروت متابعة غير المسددين لكل معلم */
+        .unpaid-teachers-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+            gap: 14px;
+        }
+
+        .unpaid-teacher-card {
+            background: var(--bg-secondary);
+            border: 1.5px solid var(--border-color);
+            border-radius: 14px;
+            padding: 14px 16px;
+            cursor: pointer;
+            transition: all 0.2s ease;
+        }
+
+        .unpaid-teacher-card:hover,
+        .unpaid-teacher-card.selected {
+            border-color: #e11d48;
+            background: rgba(225, 29, 72, 0.06);
+            transform: translateY(-2px);
+        }
+
+        .unpaid-progress-track {
+            width: 100%;
+            height: 8px;
+            border-radius: 999px;
+            background: rgba(148, 163, 184, 0.25);
+            overflow: hidden;
+            margin: 10px 0 8px 0;
+        }
+
+        .unpaid-progress-fill {
+            height: 100%;
+            border-radius: 999px;
+            background: linear-gradient(90deg, #10b981, #059669);
+            transition: width 0.3s ease;
+        }
+
+        .status-unpaid-pill {
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            padding: 4px 10px;
+            border-radius: 999px;
+            font-size: 12px;
+            font-weight: 800;
+            background: rgba(225, 29, 72, 0.12);
+            color: #e11d48;
+        }
+
+        .btn-pdf-unpaid {
+            background: linear-gradient(135deg, #e11d48 0%, #be123c 100%);
+            color: #ffffff;
+            border: none;
+            padding: 10px 16px;
+            border-radius: 11px;
+            font-family: var(--font-main);
+            font-size: 13.5px;
+            font-weight: 800;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            gap: 7px;
+            box-shadow: 0 4px 12px rgba(225, 29, 72, 0.22);
+            transition: transform 0.15s ease;
+        }
+
+        .btn-pdf-unpaid:hover {
+            transform: translateY(-1px);
         }
 
         /* كروت الإحصائيات (KPIs) */
@@ -741,7 +874,7 @@
             <img src="logo.png" alt="شعار السنتر">
             <div class="print-header-text">
                 <h1>سنتر النجاح التعليمي</h1>
-                <p>تقرير التحصيل والمدفوعات اليومي المعتمد</p>
+                <p id="printHeaderSubtitle">تقرير التحصيل والمدفوعات اليومي المعتمد</p>
             </div>
         </div>
         <div class="print-meta-box">
@@ -765,19 +898,19 @@
                     <div style="display: flex; align-items: center; gap: 12px;">
                         <img src="logo.png" alt="شعار السنتر" style="width: 44px; height: 44px; object-fit: contain;">
                         <div>
-                            <h1 style="margin: 0; font-size: 20px; font-weight: 900; color: var(--text-color);">التقارير اليومية للمدفوعات</h1>
-                            <p style="margin: 2px 0 0 0; font-size: 12.5px; color: var(--text-muted);">كشف مدفوعات الطلاب وتوزيع الإيرادات حسب التاريخ المختار</p>
+                            <h1 style="margin: 0; font-size: 20px; font-weight: 900; color: var(--text-color);">لوحة التقارير اليومية والشهرية</h1>
+                            <p style="margin: 2px 0 0 0; font-size: 12.5px; color: var(--text-muted);">تقارير التحصيل اليومية والشهرية ومتابعة الطلاب غير المسددين لكل معلم</p>
                         </div>
                     </div>
                 </div>
 
                 <!-- أزرار الإجراءات (طباعة، تصدير، ثيم) -->
                 <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
-                    <button type="button" class="btn-print-action" onclick="printReport()" title="طباعة كشف الحساب اليومي">
+                    <button type="button" class="btn-print-action" id="btnMainPrint" onclick="printActiveReport()" title="طباعة أو حفظ التقرير PDF">
                         <i class="fa-solid fa-print"></i>
-                        <span>طباعة التقرير</span>
+                        <span>طباعة / PDF</span>
                     </button>
-                    <button type="button" class="btn-excel-action" onclick="exportToCsv()" title="تصدير كشف اليوم كملف Excel / CSV">
+                    <button type="button" class="btn-excel-action" id="btnMainExcel" onclick="exportActiveCsv()" title="تصدير الكشف كملف Excel / CSV">
                         <i class="fa-solid fa-file-excel"></i>
                         <span>تصدير Excel</span>
                     </button>
@@ -789,9 +922,32 @@
             </div>
         </header>
 
+        <!-- تبويبات لوحة التحكم -->
+        <div class="dashboard-tabs-bar hide-on-print">
+            <button type="button" class="dash-tab-btn active" id="tabBtnDaily" onclick="switchDashboardTab('daily')">
+                <i class="fa-solid fa-calendar-day"></i>
+                <span>التقرير اليومي</span>
+            </button>
+            <button type="button" class="dash-tab-btn" id="tabBtnMonthly" onclick="switchDashboardTab('monthly')">
+                <i class="fa-solid fa-calendar-alt"></i>
+                <span>التقرير الشهري</span>
+            </button>
+            <button type="button" class="dash-tab-btn tab-unpaid" id="tabBtnUnpaid" onclick="switchDashboardTab('unpaid')">
+                <i class="fa-solid fa-user-clock"></i>
+                <span>الطلاب غير المسددين</span>
+                <span class="tab-count-pill" id="unpaidTabBadge">0</span>
+            </button>
+        </div>
+
+        <!-- =========================================================
+             القسم 1 & 2: التقارير اليومية والشهرية للمدفوعات
+             ========================================================= -->
+        <div id="paymentsDashboardSection">
+
         <!-- لوحة التحكم بالتاريخ والفلاتر -->
         <div class="filter-panel-card hide-on-print">
-            <div class="date-control-header">
+            <!-- شريط التحكم بالتقرير اليومي -->
+            <div class="date-control-header" id="dailyDateControls">
                 <div class="date-picker-group">
                     <label for="reportDateInput" style="font-weight: 700; color: var(--text-color); font-size: 14.5px;">
                         <i class="fa-regular fa-calendar-days" style="color: var(--cyan-primary);"></i>
@@ -811,7 +967,26 @@
                     <button type="button" class="btn-day-chip active" id="btnToday" onclick="selectQuickDate(0)">اليوم</button>
                     <button type="button" class="btn-day-chip" id="btnYesterday" onclick="selectQuickDate(-1)">أمس</button>
                     <button type="button" class="btn-day-chip" id="btnTwoDaysAgo" onclick="selectQuickDate(-2)">أول أمس</button>
-                    <button type="button" class="btn-day-chip" onclick="refreshDailyData()" title="تحديث البيانات من الشيت">
+                    <button type="button" class="btn-day-chip" onclick="refreshDailyData()" title="تحديث البيانات من قاعدة البيانات">
+                        <i class="fa-solid fa-rotate"></i> تحديث
+                    </button>
+                </div>
+            </div>
+
+            <!-- شريط التحكم بالتقرير الشهري -->
+            <div class="date-control-header" id="monthlyDateControls" style="display: none;">
+                <div class="date-picker-group">
+                    <label for="reportMonthInput" style="font-weight: 700; color: var(--text-color); font-size: 14.5px;">
+                        <i class="fa-solid fa-calendar-check" style="color: var(--cyan-primary);"></i>
+                        شهر التقرير:
+                    </label>
+                    <input type="month" id="reportMonthInput" class="date-input-custom" onchange="onMonthChange(this.value)">
+                </div>
+
+                <div class="quick-days-btns">
+                    <button type="button" class="btn-day-chip active" id="btnThisMonth" onclick="selectQuickMonth(0)">هذا الشهر</button>
+                    <button type="button" class="btn-day-chip" id="btnLastMonth" onclick="selectQuickMonth(-1)">الشهر الماضي</button>
+                    <button type="button" class="btn-day-chip" onclick="refreshDailyData()" title="تحديث البيانات من قاعدة البيانات">
                         <i class="fa-solid fa-rotate"></i> تحديث
                     </button>
                 </div>
@@ -866,7 +1041,7 @@
                 </div>
                 <div>
                     <div class="kpi-val" id="kpiTotalRevenue">0 ج.م</div>
-                    <div class="kpi-title">إجمالي التحصيل اليومي</div>
+                    <div class="kpi-title" id="kpiTotalRevenueLabel">إجمالي التحصيل اليومي</div>
                 </div>
             </div>
 
@@ -932,7 +1107,7 @@
                     <thead>
                         <tr>
                             <th style="width: 50px;">#</th>
-                            <th style="width: 120px;">وقت الدفع</th>
+                            <th style="width: 140px;" id="timeColHeader">وقت الدفع</th>
                             <th>اسم الطالب</th>
                             <th>المعلم</th>
                             <th>المرحلة الدراسية</th>
@@ -950,10 +1125,174 @@
             <!-- رسالة حالة الفراغ -->
             <div class="empty-report-state" id="emptyReportState" style="display: none;">
                 <i class="fa-regular fa-folder-open"></i>
-                <h4>لا توجد عمليات دفع مسجلة في هذا التاريخ</h4>
-                <p>يمكنك تغيير التاريخ من الأعلى أو اختيار يوم آخر لعرض تقريره.</p>
+                <h4 id="emptyReportTitle">لا توجد عمليات دفع مسجلة في هذا التاريخ</h4>
+                <p>يمكنك تغيير التاريخ أو الشهر من الأعلى أو تعديل الفلاتر لعرض التقرير.</p>
             </div>
         </div>
+        </div> <!-- نهاية paymentsDashboardSection -->
+
+        <!-- =========================================================
+             القسم 3: متابعة الطلاب غير المسددين (العلاقة بين كشف الأسماء والدفع)
+             ========================================================= -->
+        <div id="unpaidDashboardSection" style="display: none;">
+            <div class="filter-panel-card hide-on-print">
+                <div class="date-control-header">
+                    <div class="date-picker-group">
+                        <label for="unpaidMonthInput" style="font-weight: 700; color: var(--text-color); font-size: 14.5px;">
+                            <i class="fa-solid fa-calendar-xmark" style="color: #e11d48;"></i>
+                            شهر المتابعة:
+                        </label>
+                        <input type="month" id="unpaidMonthInput" class="date-input-custom" style="border-color: #e11d48;" onchange="onUnpaidMonthChange(this.value)">
+                        <button type="button" class="btn-day-chip active" id="btnUnpaidThisMonth" onclick="selectUnpaidQuickMonth(0)">هذا الشهر</button>
+                        <button type="button" class="btn-day-chip" id="btnUnpaidLastMonth" onclick="selectUnpaidQuickMonth(-1)">الشهر الماضي</button>
+                    </div>
+
+                    <div class="quick-days-btns">
+                        <button type="button" class="btn-pdf-unpaid" onclick="exportUnpaidPDF()" title="تحميل أو طباعة كشف غير المسددين PDF">
+                            <i class="fa-solid fa-file-pdf"></i>
+                            <span>تنزيل PDF غير المسددين</span>
+                        </button>
+                        <button type="button" class="btn-day-chip" onclick="copyUnpaidWhatsApp()" style="background:rgba(16,185,129,0.12);border-color:rgba(16,185,129,0.4);color:#059669;font-weight:800;" title="نسخ قائمة غير المسددين لإرسالها للمعلم على واتساب">
+                            <i class="fa-brands fa-whatsapp"></i>
+                            <span>نسخ للواتساب</span>
+                        </button>
+                        <button type="button" class="btn-excel-action" onclick="exportUnpaidCsv()" title="تصدير غير المسددين Excel">
+                            <i class="fa-solid fa-file-excel"></i>
+                            <span>تصدير Excel</span>
+                        </button>
+                        <button type="button" class="btn-day-chip" onclick="refreshAllDashboardData()" title="تحديث كشف الأسماء والمدفوعات">
+                            <i class="fa-solid fa-rotate"></i> تحديث الكل
+                        </button>
+                    </div>
+                </div>
+
+                <div class="filters-secondary-grid" style="grid-template-columns: 1fr 1fr 1fr 1.1fr auto;">
+                    <div>
+                        <label style="font-size: 12.5px; font-weight: 700; color: var(--text-muted); display: block; margin-bottom: 6px;">
+                            <i class="fa-solid fa-chalkboard-user"></i> المعلم:
+                        </label>
+                        <select id="unpaidTeacherFilter" onchange="renderUnpaidDashboard()" style="width: 100%; padding: 9px 12px; border-radius: 10px; border: 1px solid var(--border-color); background: var(--input-bg); color: var(--text-color); font-family: var(--font-main); font-size: 13.5px; outline: none;">
+                            <option value="">-- جميع المعلمين --</option>
+                        </select>
+                    </div>
+
+                    <div>
+                        <label style="font-size: 12.5px; font-weight: 700; color: var(--text-muted); display: block; margin-bottom: 6px;">
+                            <i class="fa-solid fa-layer-group"></i> المرحلة الدراسية:
+                        </label>
+                        <select id="unpaidCategoryFilter" onchange="onUnpaidCategoryChange()" style="width: 100%; padding: 9px 12px; border-radius: 10px; border: 1px solid var(--border-color); background: var(--input-bg); color: var(--text-color); font-family: var(--font-main); font-size: 13.5px; outline: none;">
+                            <option value="">-- جميع المراحل --</option>
+                            <option value="ابتدائي">ابتدائي</option>
+                            <option value="ابتدائي لغات">ابتدائي لغات</option>
+                            <option value="اعدادي">إعدادي</option>
+                            <option value="اعدادي لغات">إعدادي لغات</option>
+                            <option value="ثانوي">ثانوي</option>
+                            <option value="ثانوي لغات">ثانوي لغات</option>
+                        </select>
+                    </div>
+
+                    <div>
+                        <label style="font-size: 12.5px; font-weight: 700; color: var(--text-muted); display: block; margin-bottom: 6px;">
+                            <i class="fa-solid fa-book-open"></i> الصف الدراسي:
+                        </label>
+                        <select id="unpaidGradeFilter" onchange="renderUnpaidDashboard()" style="width: 100%; padding: 9px 12px; border-radius: 10px; border: 1px solid var(--border-color); background: var(--input-bg); color: var(--text-color); font-family: var(--font-main); font-size: 13.5px; outline: none;">
+                            <option value="">-- جميع الصفوف --</option>
+                        </select>
+                    </div>
+
+                    <div>
+                        <label style="font-size: 12.5px; font-weight: 700; color: var(--text-muted); display: block; margin-bottom: 6px;">
+                            <i class="fa-solid fa-magnifying-glass"></i> بحث باسم الطالب:
+                        </label>
+                        <input type="text" id="unpaidSearchInput" placeholder="اكتب اسم الطالب..." oninput="renderUnpaidDashboard()" style="width: 100%; padding: 9px 14px; border-radius: 10px; border: 1px solid var(--border-color); background: var(--input-bg); color: var(--text-color); font-family: var(--font-main); font-size: 13.5px; outline: none;">
+                    </div>
+
+                    <div style="display: flex; align-items: flex-end;">
+                        <button type="button" onclick="resetUnpaidFilters()" style="background: var(--bg-secondary); border: 1px solid var(--border-color); color: var(--text-muted); padding: 9px 14px; border-radius: 10px; font-family: var(--font-main); font-size: 13px; font-weight: 700; cursor: pointer; height: 42px; display: inline-flex; align-items: center; gap: 6px;">
+                            <i class="fa-solid fa-filter-circle-xmark"></i> ضبط
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- كروت إحصائيات غير المسددين -->
+            <div class="kpi-reports-grid">
+                <div class="kpi-card-rep kpi-students">
+                    <div class="kpi-icon-box"><i class="fa-solid fa-users"></i></div>
+                    <div>
+                        <div class="kpi-val" id="unpaidKpiTotalRoster">0</div>
+                        <div class="kpi-title">إجمالي طلاب الكشف</div>
+                    </div>
+                </div>
+                <div class="kpi-card-rep kpi-total">
+                    <div class="kpi-icon-box"><i class="fa-solid fa-circle-check"></i></div>
+                    <div>
+                        <div class="kpi-val" id="unpaidKpiPaidCount">0</div>
+                        <div class="kpi-title">الطلاب المسددون</div>
+                    </div>
+                </div>
+                <div class="kpi-card-rep" style="border-color: rgba(225,29,72,0.3);">
+                    <div class="kpi-icon-box" style="background: rgba(225,29,72,0.12); color: #e11d48;"><i class="fa-solid fa-user-xmark"></i></div>
+                    <div>
+                        <div class="kpi-val" id="unpaidKpiRemainingCount" style="color: #e11d48;">0</div>
+                        <div class="kpi-title">غير المسددين (المتبقي)</div>
+                    </div>
+                </div>
+                <div class="kpi-card-rep kpi-teachers">
+                    <div class="kpi-icon-box"><i class="fa-solid fa-percent"></i></div>
+                    <div>
+                        <div class="kpi-val" id="unpaidKpiRatePct">0%</div>
+                        <div class="kpi-title">نسبة التحصيل للشهر</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- ملخص نسبة السداد لكل معلم -->
+            <div class="teachers-breakdown-card" id="unpaidTeachersSummaryCard">
+                <div class="section-header-pill">
+                    <h3>
+                        <i class="fa-solid fa-chalkboard-user" style="color: #e11d48;"></i>
+                        حالة السداد حسب كل معلم (انقر على المعلم للتصفية)
+                    </h3>
+                    <span style="font-size: 12.5px; color: var(--text-muted); font-weight: 600;" id="unpaidTeachersMeta"></span>
+                </div>
+                <div class="unpaid-teachers-grid" id="unpaidTeachersProgressGrid"></div>
+            </div>
+
+            <!-- جدول الطلاب غير المسددين -->
+            <div class="table-panel-card">
+                <div class="section-header-pill">
+                    <h3>
+                        <i class="fa-solid fa-user-clock" style="color: #e11d48;"></i>
+                        قائمة الطلاب غير المسددين (مقارنة كشف الأسماء بشيت التحصيل)
+                    </h3>
+                    <div style="font-size: 13px; font-weight: 800; color: #e11d48;" id="unpaidTableCountBadge">0 طالب غير مسدد</div>
+                </div>
+
+                <div style="overflow-x: auto;">
+                    <table class="report-table" id="unpaidReportTable">
+                        <thead>
+                            <tr>
+                                <th style="width: 55px;">#</th>
+                                <th>اسم الطالب</th>
+                                <th>المعلم</th>
+                                <th>المرحلة الدراسية</th>
+                                <th>الصف الدراسي</th>
+                                <th style="width: 160px;">حالة السداد</th>
+                                <th style="width: 110px;" class="hide-on-print">إجراء سريع</th>
+                            </tr>
+                        </thead>
+                        <tbody id="unpaidTableBody"></tbody>
+                    </table>
+                </div>
+
+                <div class="empty-report-state" id="emptyUnpaidState" style="display: none;">
+                    <i class="fa-solid fa-circle-check" style="color: #10b981;"></i>
+                    <h4>جميع الطلاب مسددون لهذا الشهر!</h4>
+                    <p>لا يوجد طلاب متأخرون عن السداد حسب الفلاتر المختارة.</p>
+                </div>
+            </div>
+        </div> <!-- نهاية unpaidDashboardSection -->
 
         <!-- قسم التوقيعات المعتمدة (يظهر في الطباعة الورقية فقط) -->
         <div class="print-signature-section">

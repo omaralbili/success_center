@@ -181,30 +181,50 @@ function setDefaultFilterMonth() {
 /* ───────────────────────────────────────────────────
    جلب قائمة المعلمين
    ─────────────────────────────────────────────────── */
+function populateAttTeachersSelects(list) {
+    const ids = ['attTeacherSelect', 'filterTeacher', 'statsTeacher'];
+    ids.forEach(id => {
+        const sel = document.getElementById(id);
+        if (!sel) return;
+        const curVal = sel.value;
+        const first = sel.options[0];
+        sel.innerHTML = '';
+        if (first) sel.appendChild(first);
+        list.forEach(t => {
+            const name = typeof t === 'string' ? t : (t.name || t.teacherName || '');
+            if (name) {
+                const opt = document.createElement('option');
+                opt.value = opt.textContent = name;
+                sel.appendChild(opt);
+            }
+        });
+        if (curVal) sel.value = curVal;
+    });
+}
+
 async function loadTeachers() {
+    let hasCached = false;
     try {
-        const res  = await fetch(TEACHERS_URL);
+        const cached = localStorage.getItem('center_teachers_cache');
+        if (cached) {
+            const parsed = JSON.parse(cached);
+            if (Array.isArray(parsed) && parsed.length > 0) {
+                populateAttTeachersSelects(parsed);
+                hasCached = true;
+            }
+        }
+    } catch (_) {}
+
+    try {
+        const res  = await fetch(`${TEACHERS_URL}?t=${Date.now()}`);
         const data = await res.json();
         const list = Array.isArray(data) ? data : (data.teachers || []);
-
-        const ids = ['attTeacherSelect', 'filterTeacher', 'statsTeacher'];
-        ids.forEach(id => {
-            const sel = document.getElementById(id);
-            if (!sel) return;
-            const first = sel.options[0];
-            sel.innerHTML = '';
-            sel.appendChild(first);
-            list.forEach(t => {
-                const name = typeof t === 'string' ? t : (t.name || t.teacherName || '');
-                if (name) {
-                    const opt = document.createElement('option');
-                    opt.value = opt.textContent = name;
-                    sel.appendChild(opt);
-                }
-            });
-        });
+        if (list.length > 0) {
+            try { localStorage.setItem('center_teachers_cache', JSON.stringify(list)); } catch (_) {}
+            populateAttTeachersSelects(list);
+        }
     } catch (e) {
-        showToast('تعذّر تحميل قائمة المعلمين', 'warning');
+        if (!hasCached) showToast('تعذّر تحميل قائمة المعلمين', 'warning');
     }
 }
 

@@ -229,28 +229,53 @@ function updateGrades(catId, gradeId) {
 /* ===================================================
    تحميل قائمة المعلمين المضافين مسبقاً
    =================================================== */
+function renderTeacherDropdowns(list) {
+    const teacherSelect = document.getElementById("teacherSelect");
+    const filterSelect = document.getElementById("filterTeacherSelect");
+    if (!teacherSelect || !filterSelect) return;
+
+    const curT = teacherSelect.value;
+    const curF = filterSelect.value;
+
+    teacherSelect.innerHTML = '<option value="">-- اختر المعلم --</option>';
+    filterSelect.innerHTML = '<option value="">-- كل المعلمين --</option>';
+
+    list.forEach(t => {
+        teacherSelect.add(new Option(t, t));
+        filterSelect.add(new Option(t, t));
+    });
+
+    if (curT && list.includes(curT)) teacherSelect.value = curT;
+    if (curF && list.includes(curF)) filterSelect.value = curF;
+}
+
 async function loadTeachers() {
-    showLoading(true, "جاري تحميل قائمة المعلمين من الخادم...");
+    let hasCached = false;
     try {
-        const res = await fetch(TEACHERS_SCRIPT_URL);
+        const cached = localStorage.getItem('center_teachers_cache');
+        if (cached) {
+            const parsed = JSON.parse(cached);
+            if (Array.isArray(parsed) && parsed.length > 0) {
+                allTeachers = parsed;
+                renderTeacherDropdowns(allTeachers);
+                renderCalculations();
+                hasCached = true;
+            }
+        }
+    } catch (_) {}
+
+    if (!hasCached) showLoading(true, "جاري تحميل قائمة المعلمين من الخادم...");
+    try {
+        const res = await fetch(`${TEACHERS_SCRIPT_URL}?t=${Date.now()}`);
         const teachers = await res.json();
-        allTeachers = Array.isArray(teachers) ? teachers : [];
-
-        const teacherSelect = document.getElementById("teacherSelect");
-        const filterSelect = document.getElementById("filterTeacherSelect");
-
-        teacherSelect.innerHTML = '<option value="">-- اختر المعلم --</option>';
-        filterSelect.innerHTML = '<option value="">-- كل المعلمين --</option>';
-
-        allTeachers.forEach(t => {
-            teacherSelect.add(new Option(t, t));
-            filterSelect.add(new Option(t, t));
-        });
-
-        // تحديث الحسابات بعد تحميل المدرسين
-        renderCalculations();
+        if (Array.isArray(teachers) && teachers.length > 0) {
+            allTeachers = teachers;
+            try { localStorage.setItem('center_teachers_cache', JSON.stringify(allTeachers)); } catch (_) {}
+            renderTeacherDropdowns(allTeachers);
+            renderCalculations();
+        }
     } catch (e) {
-        showToast("حدث خطأ في تحميل قائمة المعلمين من الخادم.", "danger");
+        if (!hasCached) showToast("حدث خطأ في تحميل قائمة المعلمين من الخادم.", "danger");
     }
     showLoading(false);
 }

@@ -13,6 +13,7 @@ let allTransactions = [];
 let allAttendance = [];
 let currentSelectedStudent = null;
 let currentSearchMatches = [];
+let selectedInquiryMonth = ""; // YYYY-MM أو "" لكل الشهور
 
 /* ===================================================
    توحيد الأسماء المركبة وإزالة الفروق الإملائية
@@ -107,8 +108,101 @@ function isSameCategory(c1, c2) {
     return normalizeCategory(c1) === normalizeCategory(c2);
 }
 
+function extractYearMonthInq(rawDate) {
+    if (!rawDate) return "";
+    const str = String(rawDate)
+        .replace(/[\u200E\u200F\u202A-\u202E\u061C]/g, '')
+        .replace(/[\u0660-\u0669]/g, d => String(d.charCodeAt(0) - 1632))
+        .replace(/[\u06F0-\u06F9]/g, d => String(d.charCodeAt(0) - 1776))
+        .replace(/\([^\)]*\)/g, '')
+        .trim();
+
+    const m1 = str.match(/(\d{4})[-\/](\d{1,2})/);
+    if (m1) return `${m1[1]}-${String(m1[2]).padStart(2, '0')}`;
+
+    const m2 = str.match(/(\d{1,2})[-\/](\d{1,2})[-\/](\d{4})/);
+    if (m2) {
+        let dNum = parseInt(m2[1], 10);
+        let mNum = parseInt(m2[2], 10);
+        if (mNum > 12 && dNum <= 12) mNum = dNum;
+        return `${m2[3]}-${String(mNum).padStart(2, '0')}`;
+    }
+
+    const d = new Date(str);
+    if (!isNaN(d.getTime())) {
+        return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+    }
+    return "";
+}
+
+function formatArabicMonthInq(ym) {
+    if (!ym) return "جميع الشهور";
+    const months = {
+        "01": "يناير", "02": "فبراير", "03": "مارس", "04": "أبريل",
+        "05": "مايو", "06": "يونيو", "07": "يوليو", "08": "أغسطس",
+        "09": "سبتمبر", "10": "أكتوبر", "11": "نوفمبر", "12": "ديسمبر"
+    };
+    const parts = ym.split("-");
+    if (parts.length === 2 && months[parts[1]]) {
+        return `شهر ${months[parts[1]]} ${parts[0]}`;
+    }
+    return ym;
+}
+
+function updateInquiryQuickMonthButtons(mode) {
+    const map = [
+        { id: "btnInqThisMonth", key: 0 },
+        { id: "btnInqLastMonth", key: -1 },
+        { id: "btnInqAllMonths", key: "all" }
+    ];
+    map.forEach(item => {
+        const btn = document.getElementById(item.id);
+        if (!btn) return;
+        const active = (item.key === mode);
+        btn.style.background = active ? "#6366f1" : "var(--card-bg)";
+        btn.style.color = active ? "#fff" : "var(--text-title)";
+        btn.style.borderColor = active ? "#6366f1" : "var(--border-color)";
+    });
+}
+
+function initInquiryMonthPicker() {
+    const now = new Date();
+    selectedInquiryMonth = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+    const inp = document.getElementById("inquiryMonthInput");
+    if (inp) inp.value = selectedInquiryMonth;
+    updateInquiryQuickMonthButtons(0);
+}
+
+function onInquiryMonthChange(val) {
+    selectedInquiryMonth = val || "";
+    updateInquiryQuickMonthButtons(selectedInquiryMonth ? null : "all");
+    if (currentSelectedStudent) {
+        selectStudent(currentSelectedStudent.name, currentSelectedStudent.category, currentSelectedStudent.grade);
+    }
+}
+
+function selectInquiryQuickMonth(mode) {
+    const inp = document.getElementById("inquiryMonthInput");
+    if (mode === "all") {
+        selectedInquiryMonth = "";
+        if (inp) inp.value = "";
+        updateInquiryQuickMonthButtons("all");
+    } else {
+        const d = new Date();
+        d.setDate(1);
+        d.setMonth(d.getMonth() + mode);
+        selectedInquiryMonth = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+        if (inp) inp.value = selectedInquiryMonth;
+        updateInquiryQuickMonthButtons(mode);
+    }
+    if (currentSelectedStudent) {
+        selectStudent(currentSelectedStudent.name, currentSelectedStudent.category, currentSelectedStudent.grade);
+    }
+}
+
 document.addEventListener("DOMContentLoaded", () => {
     initTheme();
+    initInquiryMonthPicker();
     loadAllData();
     initInquirySearch();
 
@@ -268,7 +362,7 @@ async function loadAllData(forceRefresh = false) {
         }
 
         if (forceRefresh) {
-            showToast("تم تحديث كافة البيانات بنجاح من جوجل شيت ✅", "success");
+            showToast("تم تحديث كافة البيانات بنجاح من قاعدة البيانات ✅", "success");
             if (currentSelectedStudent && currentSelectedStudent.name) {
                 selectStudent(currentSelectedStudent.name, currentSelectedStudent.category, currentSelectedStudent.grade);
             } else {
@@ -549,10 +643,16 @@ function selectStudent(studentName, targetCategory = null, targetGrade = null) {
             if (!belongsToTeacher) return false;
         }
 
+        // فلتر الشهر المختار لمنع تداخل دفعات الشهور المختلفة
+        if (selectedInquiryMonth) {
+            const txMonth = extractYearMonthInq(t.date);
+            if (txMonth !== selectedInquiryMonth) return false;
+        }
+
         return true;
     });
 
-    // جلب سجلات غياب الطالب المطابقة للاسم والفئة والصف
+    // جلب سجلات غياب الطالب المطابقة للاسم والفئة والصف (والشهر المختار)
     const studentAbsences = allAttendance.filter(a => {
         const matchesName = normalizeArabicName(a.studentName) === normTargetName && a.status === 'غائب';
         if (!matchesName) return false;
@@ -572,6 +672,11 @@ function selectStudent(studentName, targetCategory = null, targetGrade = null) {
             if (!belongsToTeacher) return false;
         }
 
+        if (selectedInquiryMonth) {
+            const absMonth = extractYearMonthInq(a.date);
+            if (absMonth !== selectedInquiryMonth) return false;
+        }
+
         return true;
     });
 
@@ -589,17 +694,19 @@ function selectStudent(studentName, targetCategory = null, targetGrade = null) {
         const gr = studentRegistrations[0].grade;
         if (cat || gr) subtextParts.push(`${cat || ''}${gr ? ' (' + gr + ')' : ''}`);
     }
-    document.getElementById("cardStudentSubtext").textContent = subtextParts.join(" • ") || "طالب مسجل بالسنتر";
+    subtextParts.push(`📅 ${formatArabicMonthInq(selectedInquiryMonth)}`);
+    document.getElementById("cardStudentSubtext").textContent = subtextParts.join(" • ");
 
     // تجميع المعلمين والإحصائيات
     let totalPaid = 0;
     const teachersMap = new Map();
 
-    // 1. تسجيل المعلمين المسجل معهم الطالب في هذا الصف أولاً لضمان الدقة
+    // 1. تسجيل المعلمين المسجل معهم الطالب في هذا الصف أولاً لضمان الدقة (بمفتاح موحد)
     studentRegistrations.forEach(r => {
         const tName = r.teacherName || "مدرس غير محدد";
-        if (!teachersMap.has(tName)) {
-            teachersMap.set(tName, {
+        const tKey = normalizeArabicName(tName) || tName;
+        if (!teachersMap.has(tKey)) {
+            teachersMap.set(tKey, {
                 teacherName: tName,
                 category: r.category || targetCategory,
                 grade: r.grade || targetGrade,
@@ -615,8 +722,9 @@ function selectStudent(studentName, targetCategory = null, targetGrade = null) {
         totalPaid += amt;
 
         const tName = t.teacherName || "مدرس غير محدد";
-        if (!teachersMap.has(tName)) {
-            teachersMap.set(tName, {
+        const tKey = normalizeArabicName(tName) || tName;
+        if (!teachersMap.has(tKey)) {
+            teachersMap.set(tKey, {
                 teacherName: tName,
                 category: t.category || targetCategory,
                 grade: t.grade || targetGrade,
@@ -624,14 +732,15 @@ function selectStudent(studentName, targetCategory = null, targetGrade = null) {
                 absences: []
             });
         }
-        teachersMap.get(tName).payments.push(t);
+        teachersMap.get(tKey).payments.push(t);
     });
 
     // 3. ربط الغياب بالمعلمين
     studentAbsences.forEach(a => {
         const tName = a.teacherName || "مدرس غير محدد";
-        if (!teachersMap.has(tName)) {
-            teachersMap.set(tName, {
+        const tKey = normalizeArabicName(tName) || tName;
+        if (!teachersMap.has(tKey)) {
+            teachersMap.set(tKey, {
                 teacherName: tName,
                 category: a.category || targetCategory,
                 grade: a.grade || targetGrade,
@@ -639,7 +748,7 @@ function selectStudent(studentName, targetCategory = null, targetGrade = null) {
                 absences: []
             });
         }
-        teachersMap.get(tName).absences.push(a);
+        teachersMap.get(tKey).absences.push(a);
     });
 
     document.getElementById("cardTotalPaid").textContent = `${totalPaid} ج.م`;
@@ -673,12 +782,13 @@ function selectStudent(studentName, targetCategory = null, targetGrade = null) {
             ? `<span class="badge-absent-count zero"><i class="fa-solid fa-circle-check"></i> لا يوجد غياب</span>`
             : `<span class="badge-absent-count"><i class="fa-solid fa-triangle-exclamation"></i> غياب: ${absCount} ${absCount === 1 ? 'مرة' : 'مرات'}</span>`;
 
+        const selectedMonthLabel = formatArabicMonthInq(selectedInquiryMonth);
         let paymentsHtml = "";
         if (teacherData.payments.length === 0) {
             paymentsHtml = `
-                <div style="text-align: center; padding: 12px; color: var(--text-muted); font-size: 13px;">
-                    <i class="fa-solid fa-clock-rotate-left" style="margin-left: 6px;"></i>
-                    مسجل مع هذا المعلم ولكن لم يتم تسجيل أي مدفوعات بعد
+                <div style="text-align: center; padding: 12px; color: ${selectedInquiryMonth ? '#dc2626' : 'var(--text-muted)'}; font-size: 13px; font-weight: ${selectedInquiryMonth ? '700' : '500'}; background: ${selectedInquiryMonth ? 'rgba(239,68,68,0.08)' : 'transparent'}; border-radius: 10px;">
+                    <i class="fa-solid ${selectedInquiryMonth ? 'fa-circle-xmark' : 'fa-clock-rotate-left'}" style="margin-left: 6px;"></i>
+                    ${selectedInquiryMonth ? `لم يتم تسجيل دفع لهذا الطالب في ${selectedMonthLabel}` : 'مسجل مع هذا المعلم ولكن لم يتم تسجيل أي مدفوعات بعد'}
                 </div>
             `;
         } else {
@@ -729,7 +839,12 @@ function selectStudent(studentName, targetCategory = null, targetGrade = null) {
                     </div>
                 </div>
                 <div class="teacher-badges-group">
-                    <span class="badge-present" style="font-size: 11.5px;">${teacherData.payments.length} شهر مسدد</span>
+                    ${selectedInquiryMonth
+                        ? (teacherData.payments.length > 0
+                            ? `<span class="badge-present" style="font-size: 11.5px;">✅ مسدد (${selectedMonthLabel})</span>`
+                            : `<span class="badge-absent-count" style="font-size: 11.5px;">❌ لم يسدد (${selectedMonthLabel})</span>`)
+                        : `<span class="badge-present" style="font-size: 11.5px;">${teacherData.payments.length} شهر مسدد</span>`
+                    }
                     ${absBadge}
                 </div>
             </div>
@@ -812,27 +927,50 @@ function checkAndRenderDuplicateProfiles(studentName, currentCat, currentGrade) 
     container.style.display = "block";
 }
 
+function parseDatePartsInq(dateStr) {
+    if (!dateStr) return null;
+    const str = String(dateStr)
+        .replace(/[\u200E\u200F\u202A-\u202E\u061C]/g, '')
+        .replace(/[\u0660-\u0669]/g, d => String(d.charCodeAt(0) - 1632))
+        .replace(/[\u06F0-\u06F9]/g, d => String(d.charCodeAt(0) - 1776))
+        .replace(/\([^\)]*\)/g, '')
+        .trim();
+
+    const mIso = str.match(/(\d{4})[-\/](\d{1,2})[-\/](\d{1,2})/);
+    if (mIso) return { y: parseInt(mIso[1], 10), m: parseInt(mIso[2], 10), d: parseInt(mIso[3], 10) };
+
+    const mSlash = str.match(/(\d{1,2})[-\/](\d{1,2})[-\/](\d{4})/);
+    if (mSlash) {
+        let dNum = parseInt(mSlash[1], 10);
+        let mNum = parseInt(mSlash[2], 10);
+        if (mNum > 12 && dNum <= 12) { const tmp = dNum; dNum = mNum; mNum = tmp; }
+        return { y: parseInt(mSlash[3], 10), m: mNum, d: dNum };
+    }
+
+    const dt = new Date(str);
+    if (!isNaN(dt.getTime())) {
+        return { y: dt.getFullYear(), m: dt.getMonth() + 1, d: dt.getDate() };
+    }
+    return null;
+}
+
 function extractMonthName(dateStr) {
     if (!dateStr) return "شهر غير محدد";
-    try {
-        const d = new Date(dateStr);
-        if (!isNaN(d.getTime())) {
-            const months = ["يناير", "فبراير", "مارس", "أبريل", "مايو", "يونيو", "يوليو", "أغسطس", "سبتمبر", "أكتوبر", "نوفمبر", "ديسمبر"];
-            return `شهر ${months[d.getMonth()]}`;
-        }
-    } catch (_) {}
+    const p = parseDatePartsInq(dateStr);
+    if (p && p.m >= 1 && p.m <= 12) {
+        const months = ["يناير", "فبراير", "مارس", "أبريل", "مايو", "يونيو", "يوليو", "أغسطس", "سبتمبر", "أكتوبر", "نوفمبر", "ديسمبر"];
+        return `شهر ${months[p.m - 1]}`;
+    }
     return "سداد قسط";
 }
 
 function formatPaymentDate(dateStr) {
     if (!dateStr) return "";
-    try {
-        const d = new Date(dateStr);
-        if (!isNaN(d.getTime())) {
-            return `${d.getFullYear()}/${d.getMonth() + 1}/${d.getDate()}`;
-        }
-    } catch (_) {}
-    return dateStr.split("T")[0] || dateStr;
+    const p = parseDatePartsInq(dateStr);
+    if (p) {
+        return `${p.y}/${p.m}/${p.d}`;
+    }
+    return String(dateStr).split("T")[0] || String(dateStr);
 }
 
 function highlightMatch(text, query) {

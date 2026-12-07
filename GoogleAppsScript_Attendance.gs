@@ -93,16 +93,14 @@ function doPost(e) {
             var nowFormatted = Utilities.formatDate(new Date(), tz, "yyyy-MM-dd HH:mm:ss");
             var rowData = [newId, sName, tName, cat, grd, dtStr, tmStr, stat, note, nowFormatted];
 
-            // إضافة للشيت الرئيسي وترتيبه وتلوينه
-            sheet.appendRow(rowData);
-            sortAndStyleSheet(sheet, tz);
+            // إدراج سريع ومرتب في الشيت الرئيسي بدون إعادة بناء الشيت بالكامل
+            insertAttendanceRowFast(sheet, rowData, tz);
 
-            // ترحيل البيانات لتبويب المعلم وتطبيق الترتيب والتلوين عليه
+            // ترحيل سريع ومرتب لتبويب المعلم
             var safeTeacherTab = sanitizeSheetName(tName);
             if (safeTeacherTab && safeTeacherTab !== ATT_SHEET_NAME) {
                 var teacherSheet = getOrCreateAttSheet(ss, safeTeacherTab);
-                teacherSheet.appendRow(rowData);
-                sortAndStyleSheet(teacherSheet, tz);
+                insertAttendanceRowFast(teacherSheet, rowData, tz);
             }
 
             return responseJSON({
@@ -242,6 +240,77 @@ function doGet(e) {
 // ===================================================================
 // دوال الترتيب، التنسيق، ومنع التكرار
 // ===================================================================
+
+function getAttRowSortWeight(cat, grade) {
+    var c = (cat || "").toString().trim();
+    var g = (grade || "").toString().trim();
+    var wCat = CATEGORY_ORDER[c] || 99;
+    var wGrd = (GRADE_ORDER[g] !== undefined) ? GRADE_ORDER[g] : 99;
+    return wCat * 1000 + wGrd;
+}
+
+/**
+ * إدراج سريع ومرتب لسجل حضور واحد دون إعادة فرز وتنسيق الشيت بالكامل
+ */
+function insertAttendanceRowFast(sheet, rowData, tz) {
+    if (!sheet || !rowData) return;
+    var lastRow = sheet.getLastRow();
+    var cols = rowData.length;
+    var statusVal = (rowData[7] || "").toString().trim();
+    var rowBg = (statusVal === "غائب") ? "#fef2f2" : ((statusVal === "حاضر") ? "#f0fdf4" : "#ffffff");
+
+    if (lastRow <= 1) {
+        var r1 = sheet.getRange(2, 1, 1, cols);
+        r1.setValues([rowData]);
+        r1.setBackground(rowBg)
+          .setFontColor("#0f172a")
+          .setFontWeight("normal")
+          .setHorizontalAlignment("center")
+          .setVerticalAlignment("middle")
+          .setWrap(true);
+        return;
+    }
+
+    var targetDate = formatDateCell(rowData[5], tz);
+    var targetWeight = getAttRowSortWeight(rowData[3], rowData[4]);
+
+    // قراءة أعمدة الفئة والصف والتاريخ فقط لتحديد موقع الإدراج الدقيق
+    var existingMeta = sheet.getRange(2, 4, lastRow - 1, 3).getValues(); // col D=0, E=1, F=2
+    var insertOffset = existingMeta.length; // افتراضياً نهاية الشيت
+
+    for (var i = 0; i < existingMeta.length; i++) {
+        var rDate = formatDateCell(existingMeta[i][2], tz);
+        if (rDate < targetDate) {
+            insertOffset = i;
+            break;
+        }
+        if (rDate === targetDate) {
+            var rWeight = getAttRowSortWeight(existingMeta[i][0], existingMeta[i][1]);
+            if (targetWeight < rWeight) {
+                insertOffset = i;
+                break;
+            }
+        }
+    }
+
+    var targetSheetRow = 2 + insertOffset;
+    var didInsert = false;
+    if (targetSheetRow <= lastRow) {
+        sheet.insertRowBefore(targetSheetRow);
+        didInsert = true;
+    }
+
+    var writeRng = sheet.getRange(targetSheetRow, 1, 1, cols);
+    writeRng.setValues([rowData]);
+    writeRng.setBackground(rowBg);
+    if (!didInsert || targetSheetRow === 2) {
+        writeRng.setFontColor("#0f172a")
+                .setFontWeight("normal")
+                .setHorizontalAlignment("center")
+                .setVerticalAlignment("middle")
+                .setWrap(true);
+    }
+}
 
 /**
  * فرز وتلوين الشيت:

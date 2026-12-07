@@ -312,37 +312,88 @@ function onPeriodChange() {
     applyFiltersAndCalculate();
 }
 
+function hydrateDashboardFromCache() {
+    let hasAnyCache = false;
+    try {
+        const txsRaw = localStorage.getItem("center_txs_cache");
+        if (txsRaw) {
+            const parsed = JSON.parse(txsRaw);
+            if (Array.isArray(parsed) && parsed.length > 0) {
+                allTransactions = parsed;
+                hasAnyCache = true;
+            }
+        }
+    } catch (_) {}
+    try {
+        const expRaw = localStorage.getItem("center_expenses_records") || localStorage.getItem("center_expenses_cache");
+        if (expRaw) {
+            const parsed = JSON.parse(expRaw);
+            if (Array.isArray(parsed)) allExpenses = parsed;
+        }
+    } catch (_) {}
+    try {
+        const stdRaw = localStorage.getItem("center_students_db_cache");
+        if (stdRaw) {
+            const parsed = JSON.parse(stdRaw);
+            if (Array.isArray(parsed)) allStudents = parsed;
+        }
+    } catch (_) {}
+    try {
+        const pendRaw = localStorage.getItem("center_pending_cache_v1");
+        if (pendRaw) {
+            const parsed = JSON.parse(pendRaw);
+            if (Array.isArray(parsed)) allPending = parsed;
+        }
+    } catch (_) {}
+    try {
+        const tchRaw = localStorage.getItem("center_teachers_cache");
+        if (tchRaw) {
+            const parsed = JSON.parse(tchRaw);
+            if (Array.isArray(parsed)) allTeachers = parsed;
+        }
+    } catch (_) {}
+
+    if (hasAnyCache) {
+        populateTeachersFilter();
+        applyFiltersAndCalculate();
+    }
+    return hasAnyCache;
+}
+
 /* ===================================================
    جلب البيانات من كافة الإسكربتات بالتوازي
    =================================================== */
 async function refreshDashboardData(forceRefresh = false) {
-    showLoading(true, "جاري جلب كافة المعاملات والمصروفات والطلاب من السيرفر...");
+    const hasCached = !forceRefresh && hydrateDashboardFromCache();
+    if (!hasCached) {
+        showLoading(true, "جاري جلب كافة المعاملات والمصروفات والطلاب من السيرفر...");
+    }
 
     try {
         const fetchTxsPromise = fetch(`${MAIN_SCRIPT_URL}?action=getTransactions&t=${Date.now()}`)
             .then(r => r.json())
-            .then(d => (d && Array.isArray(d.transactions)) ? d.transactions : (Array.isArray(d) ? d : []))
-            .catch(err => { console.warn("Txs fetch failed:", err); return []; });
+            .then(d => (d && Array.isArray(d.transactions)) ? d.transactions : (Array.isArray(d) ? d : null))
+            .catch(err => { console.warn("Txs fetch failed:", err); return null; });
 
         const fetchExpensesPromise = fetch(`${EXPENSES_SCRIPT_URL}?action=getExpenses&t=${Date.now()}`)
             .then(r => r.json())
-            .then(d => (d && Array.isArray(d.records)) ? d.records : (Array.isArray(d) ? d : []))
-            .catch(err => { console.warn("Expenses fetch failed:", err); return []; });
+            .then(d => (d && Array.isArray(d.records)) ? d.records : (Array.isArray(d) ? d : null))
+            .catch(err => { console.warn("Expenses fetch failed:", err); return null; });
 
         const fetchStudentsPromise = fetch(STUDENTS_DB_URL.includes('?') ? `${STUDENTS_DB_URL}&t=${Date.now()}` : `${STUDENTS_DB_URL}?t=${Date.now()}`)
             .then(r => r.json())
-            .then(d => Array.isArray(d) ? d : [])
-            .catch(err => { console.warn("Students fetch failed:", err); return []; });
+            .then(d => Array.isArray(d) ? d : null)
+            .catch(err => { console.warn("Students fetch failed:", err); return null; });
 
         const fetchPendingPromise = fetch(`${PENDING_SCRIPT_URL}?action=getPendingTransactions&t=${Date.now()}`)
             .then(r => r.json())
-            .then(d => (d && Array.isArray(d.pendingList)) ? d.pendingList : [])
-            .catch(err => { console.warn("Pending fetch failed:", err); return []; });
+            .then(d => (d && Array.isArray(d.pendingList)) ? d.pendingList : null)
+            .catch(err => { console.warn("Pending fetch failed:", err); return null; });
 
         const fetchTeachersPromise = fetch(`${MAIN_SCRIPT_URL}?t=${Date.now()}`)
             .then(r => r.json())
-            .then(d => Array.isArray(d) ? d : [])
-            .catch(err => { console.warn("Teachers fetch failed:", err); return []; });
+            .then(d => Array.isArray(d) ? d : null)
+            .catch(err => { console.warn("Teachers fetch failed:", err); return null; });
 
         const fetchSettingsPromise = fetch(`${MAIN_SCRIPT_URL}?action=getSettings&t=${Date.now()}`)
             .then(r => r.json())
@@ -370,21 +421,27 @@ async function refreshDashboardData(forceRefresh = false) {
             }
         }
 
-        allTransactions = txs;
-        allExpenses = exp;
-        allStudents = stds;
-        allPending = pend;
-        allTeachers = tchs;
+        if (Array.isArray(txs)) allTransactions = txs;
+        if (Array.isArray(exp)) allExpenses = exp;
+        if (Array.isArray(stds)) allStudents = stds;
+        if (Array.isArray(pend)) allPending = pend;
+        if (Array.isArray(tchs)) allTeachers = tchs;
 
-        // تحديث كاش المعاملات للتقارير السريعة
-        if (Array.isArray(allTransactions)) {
-            localStorage.setItem("center_txs_cache", JSON.stringify(allTransactions));
-        }
+        // تحديث الكاش المحلي لكافة الصفحات للفتح الفوري مستقبلاً فقط عند نجاح الجلب
+        try {
+            if (Array.isArray(txs)) localStorage.setItem("center_txs_cache", JSON.stringify(txs));
+            if (Array.isArray(exp)) localStorage.setItem("center_expenses_records", JSON.stringify(exp));
+            if (Array.isArray(stds)) localStorage.setItem("center_students_db_cache", JSON.stringify(stds));
+            if (Array.isArray(pend)) localStorage.setItem("center_pending_cache_v1", JSON.stringify(pend));
+            if (Array.isArray(tchs) && tchs.length > 0) localStorage.setItem("center_teachers_cache", JSON.stringify(tchs));
+        } catch (_) {}
 
         populateTeachersFilter();
         applyFiltersAndCalculate();
 
-        showToast("تم تحديث كافة البيانات المالية بنجاح!", "success");
+        if (forceRefresh || !hasCached) {
+            showToast("تم تحديث كافة البيانات المالية بنجاح!", "success");
+        }
     } catch (e) {
         console.error("Dashboard refresh error:", e);
         showToast("حدث خطأ أثناء جلب بعض البيانات، جاري استخدام البيانات المحلية.", "warning");
