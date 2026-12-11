@@ -211,9 +211,8 @@ function formatFullArabicDate(ymd) {
    تحميل المعاملات من الكاش والخادم
    =================================================== */
 async function loadTransactionsData(forceRefresh = false) {
-    showLoading(true);
-
-    // 1. القراءة الفورية من الكاش أولاً للسرعة القصوى
+    // 1. القراءة الفورية من الكاش أولاً للسرعة القصوى بدون شاشة تحميل حاجبة
+    let hasCached = false;
     const cached = localStorage.getItem(STORAGE_KEY);
     if (cached && !forceRefresh) {
         try {
@@ -223,8 +222,13 @@ async function loadTransactionsData(forceRefresh = false) {
                 populateTeachersDropdown();
                 renderReport();
                 updateUnpaidBadgeAndView();
+                hasCached = true;
             }
         } catch (_) {}
+    }
+
+    if (!hasCached) {
+        showLoading(true);
     }
 
     // 2. الجلب الحي من Google Sheet

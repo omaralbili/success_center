@@ -2,6 +2,8 @@
 <html lang="ar" dir="rtl">
 <head>
     <meta charset="UTF-8">
+    <link rel="preconnect" href="https://script.google.com" crossorigin>
+    <link rel="dns-prefetch" href="https://script.googleusercontent.com">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0">
     <title>لوحة التقارير اليومية والشهرية ومتابعة غير المسددين - نظام إدارة السنتر</title>
 
@@ -114,14 +116,23 @@
             align-items: center;
         }
 
+        .filters-unpaid-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr 1fr 1.1fr auto;
+            gap: 14px;
+            align-items: center;
+        }
+
         @media (max-width: 900px) {
-            .filters-secondary-grid {
+            .filters-secondary-grid,
+            .filters-unpaid-grid {
                 grid-template-columns: 1fr 1fr;
             }
         }
 
         @media (max-width: 600px) {
-            .filters-secondary-grid {
+            .filters-secondary-grid,
+            .filters-unpaid-grid {
                 grid-template-columns: 1fr;
             }
         }
@@ -1166,7 +1177,7 @@
                     </div>
                 </div>
 
-                <div class="filters-secondary-grid" style="grid-template-columns: 1fr 1fr 1fr 1.1fr auto;">
+                <div class="filters-unpaid-grid">
                     <div>
                         <label style="font-size: 12.5px; font-weight: 700; color: var(--text-muted); display: block; margin-bottom: 6px;">
                             <i class="fa-solid fa-chalkboard-user"></i> المعلم:
@@ -1371,6 +1382,7 @@
     <script src="protect.js"></script>
     <!-- سكربت التقارير اليومية -->
     <script src="daily-reports.js?v=1793827311108"></script>
+    <script src="nav-shell.js"></script>
 </body>
 </html>
 

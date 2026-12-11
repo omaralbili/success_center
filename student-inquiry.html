@@ -2,6 +2,8 @@
 <html lang="ar" dir="rtl">
 <head>
     <meta charset="UTF-8">
+    <link rel="preconnect" href="https://script.google.com" crossorigin>
+    <link rel="dns-prefetch" href="https://script.googleusercontent.com">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0">
     <title>الاستعلام عن مدفوعات الطلاب - نظام إدارة السنتر</title>
 
@@ -56,22 +58,22 @@
 
         .inquiry-input-box i.search-icon {
             position: absolute;
-            right: 18px;
-            color: #6366f1;
-            font-size: 18px;
+            right: 16px;
+            color: #1d4ed8;
+            font-size: 16px;
             pointer-events: none;
+            z-index: 2;
         }
 
         .inquiry-input-box input {
-            padding-right: 50px;
-            padding-left: 45px;
+            padding-right: 48px !important;
+            padding-left: 44px !important;
             font-size: 16px;
             font-weight: 600;
-            border: 2px solid var(--border-color);
-            border-radius: 14px;
-            height: 54px;
+            border: 1.5px solid var(--border-color);
+            border-radius: 10px;
+            height: 50px;
             background: var(--card-bg);
-            transition: all 0.25s ease;
         }
 
         .inquiry-input-box input:focus {
@@ -220,28 +222,28 @@
         /* شبكة بطاقات الدفع للمدرسين */
         .teachers-payment-grid {
             display: grid;
-            grid-template-columns: repeat(auto-fill, minmax(360px, 1fr));
-            gap: 18px;
+            grid-template-columns: repeat(auto-fill, minmax(min(100%, 380px), 1fr));
+            gap: 16px;
             margin-top: 16px;
         }
 
         .teacher-pay-card {
             background: var(--card-bg);
-            border: 1.5px solid var(--border-color);
-            border-radius: 18px;
+            border: 1px solid var(--border-color);
+            border-radius: 12px;
             padding: 18px 20px;
-            transition: all 0.25s ease;
+            transition: border-color 0.2s ease, box-shadow 0.2s ease;
             position: relative;
-            box-shadow: 0 4px 14px rgba(0, 0, 0, 0.03);
+            box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
             display: flex;
             flex-direction: column;
             min-width: 0; /* منع خروج العناصر عن الحاوية */
+            overflow: hidden;
         }
 
         .teacher-pay-card:hover {
-            border-color: #6366f1;
-            transform: translateY(-2px);
-            box-shadow: 0 12px 28px rgba(99, 102, 241, 0.12);
+            border-color: #1d4ed8;
+            box-shadow: 0 4px 12px rgba(15, 23, 42, 0.08);
         }
 
         .teacher-pay-header {
@@ -306,15 +308,18 @@
 
         .month-item {
             display: flex;
+            flex-wrap: wrap;
             align-items: center;
             justify-content: space-between;
-            padding: 10px 14px;
-            background: rgba(16, 185, 129, 0.05);
-            border: 1.5px solid rgba(16, 185, 129, 0.2);
-            border-radius: 12px;
-            font-size: 13.5px;
-            gap: 12px;
-            transition: all 0.2s ease;
+            padding: 10px 12px;
+            background: rgba(16, 185, 129, 0.06);
+            border: 1px solid rgba(16, 185, 129, 0.22);
+            border-radius: 10px;
+            font-size: 13px;
+            gap: 10px;
+            max-width: 100%;
+            box-sizing: border-box;
+            transition: background-color 0.2s ease, border-color 0.2s ease;
         }
 
         .month-item:hover {
@@ -328,22 +333,24 @@
             gap: 8px;
             font-weight: 700;
             color: var(--text-title);
-            flex: 1;
-            min-width: 120px;
+            flex: 1 1 150px;
+            min-width: 0;
             line-height: 1.4;
         }
 
         .month-info i {
             color: #10b981;
-            font-size: 16px;
+            font-size: 15px;
             flex-shrink: 0;
         }
 
         .month-actions {
             display: flex;
+            flex-wrap: wrap;
             align-items: center;
-            gap: 8px;
-            flex-shrink: 0;
+            justify-content: flex-end;
+            gap: 6px;
+            max-width: 100%;
         }
 
         .month-amount {
@@ -590,7 +597,7 @@
                     <span>الوضع الليلي</span>
                 </button>
 
-                <button class="logout-btn" onclick="window.close()" type="button" title="إغلاق والعودة للرئيسية">
+                <button class="logout-btn" onclick="window.location.href='index.html'" type="button" title="إغلاق والعودة لصفحة الإدارة">
                     <i class="fa-solid fa-xmark"></i>
                     <span>إغلاق</span>
                 </button>
@@ -706,6 +713,7 @@
     </footer>
 
     <script src="student-inquiry.js"></script>
+    <script src="nav-shell.js"></script>
 </body>
 </html>
 

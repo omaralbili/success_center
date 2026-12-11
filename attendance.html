@@ -2,6 +2,8 @@
 <html lang="ar" dir="rtl">
 <head>
     <meta charset="UTF-8">
+    <link rel="preconnect" href="https://script.google.com" crossorigin>
+    <link rel="dns-prefetch" href="https://script.googleusercontent.com">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0">
     <title>تسجيل الحضور والغياب - نظام إدارة السنتر</title>
 
@@ -232,7 +234,7 @@
                 <i class="fa-solid fa-moon"></i>
                 <span>الوضع الليلي</span>
             </button>
-            <button class="logout-btn" onclick="window.close()" type="button" title="إغلاق والعودة">
+            <button class="logout-btn" onclick="window.location.href='index.html'" type="button" title="إغلاق والعودة لصفحة الإدارة">
                 <i class="fa-solid fa-xmark"></i>
                 <span>إغلاق</span>
             </button>
@@ -589,6 +591,7 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
 
 <script src="attendance.js"></script>
+    <script src="nav-shell.js"></script>
 </body>
 </html>
 

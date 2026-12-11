@@ -240,13 +240,26 @@ function showWelcomeScreen() {
 }
 
 function loginAsStudent() {
-    localStorage.removeItem('center_admin_session');
     sessionStorage.setItem('userRole', 'student');
     enterDashboard('student');
     showToast("مرحباً بك! تم الدخول كطالب لدفع المصروفات.", "info");
 }
 
 function openAdminLoginModal() {
+    // إذا كانت جلسة الـ 14 يوم لا تزال سارية، يدخل مباشرة بدون إعادة طلب كلمة المرور
+    try {
+        const rawAdmin = localStorage.getItem('center_admin_session');
+        if (rawAdmin) {
+            const parsed = JSON.parse(rawAdmin);
+            if (parsed && parsed.role === 'admin' && parsed.exp && Date.now() < parsed.exp) {
+                sessionStorage.setItem('userRole', 'admin');
+                enterDashboard('admin');
+                showToast("مرحباً بعودتك! تم استعادة جلسة الإدارة تلقائياً.", "success");
+                return;
+            }
+        }
+    } catch (_) {}
+
     const modal = document.getElementById('adminLoginModal');
     if (modal) {
         modal.style.display = 'flex';
@@ -409,14 +422,19 @@ function handleAdminLogin(event) {
 
     // التحقق من بيانات الدخول الثابتة
     if (username.toLowerCase() === 'admin' && password === 'Admin@1122') {
+        const remember14El = document.getElementById('rememberAdmin14Days');
+        const remember14 = remember14El ? remember14El.checked : false;
+        const durationMs = remember14 ? (14 * 24 * 60 * 60 * 1000) : (12 * 60 * 60 * 1000);
+
         closeAdminLoginModal();
         sessionStorage.setItem('userRole', 'admin');
         localStorage.setItem('center_admin_session', JSON.stringify({
             role: 'admin',
-            exp: Date.now() + (12 * 60 * 60 * 1000) // صالحة 12 ساعة
+            remembered: remember14,
+            exp: Date.now() + durationMs
         }));
         enterDashboard('admin');
-        showToast("تم تسجيل الدخول بنجاح! مرحباً بالإدارة.", "success");
+        showToast(remember14 ? "تم تسجيل الدخول بنجاح! سيتم تذكرك لمدة 14 يوم." : "تم تسجيل الدخول بنجاح! مرحباً بالإدارة.", "success");
     } else {
         const modalCard = document.getElementById('adminModalCard');
         if (modalCard) {
@@ -482,11 +500,13 @@ function enterDashboard(role) {
     }
     initStudentAutocomplete();
     setDefaultDateTime();
+    if (typeof window.renderEnterpriseTopNav === 'function') window.renderEnterpriseTopNav();
 }
 
 function logout() {
     sessionStorage.removeItem('userRole');
     localStorage.removeItem('center_admin_session');
+    if (typeof window.renderEnterpriseTopNav === 'function') window.renderEnterpriseTopNav();
     showWelcomeScreen();
     showToast("تم تسجيل الخروج بنجاح والعودة للرئيسية.", "info");
 }
@@ -2276,10 +2296,10 @@ function handleQrScanResult(decodedText) {
     }, 350);
 }
 
-// تشغيل عند تحميل الصفحة
-window.onload = function() {
+// تشغيل فوري عند جاهزية الصفحة
+document.addEventListener("DOMContentLoaded", function() {
     checkCurrentSession();
     // تحديث أيقونة ونص الثيم
     const savedTheme = localStorage.getItem('theme') || (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
     applyTheme(savedTheme);
-};
+});

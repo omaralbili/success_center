@@ -23,6 +23,7 @@
             if (!raw) return false;
             var parsed = JSON.parse(raw);
             if (parsed && parsed.role === 'admin' && parsed.exp && Date.now() < parsed.exp) {
+                sessionStorage.setItem('userRole', 'admin');
                 return true;
             }
             localStorage.removeItem('center_admin_session');
