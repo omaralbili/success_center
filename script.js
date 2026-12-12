@@ -197,11 +197,16 @@ function showToast(message, type = 'info') {
    =================================================== */
 function checkCurrentSession() {
     const urlParams = new URLSearchParams(window.location.search);
-    const authRequired = urlParams.get('auth') === 'required';
+    const authParam = urlParams.get('auth');
+    const authRequired = (authParam === 'required' || authParam === 'master');
     const role = sessionStorage.getItem('userRole');
+    const tier = sessionStorage.getItem('adminTier') || 'secretary';
 
     if (role === 'admin') {
-        enterDashboard('admin');
+        enterDashboard('admin', tier);
+        if (authParam === 'master' && tier !== 'master') {
+            showToast("⚠️ هذه الصفحة مخصصة للإدارة العليا (Master) فقط.", "warning");
+        }
         return;
     }
 
@@ -211,8 +216,13 @@ function checkCurrentSession() {
         if (rawAdmin) {
             const parsed = JSON.parse(rawAdmin);
             if (parsed && parsed.role === 'admin' && parsed.exp && Date.now() < parsed.exp && role !== 'student') {
+                const restoredTier = parsed.tier || 'secretary';
                 sessionStorage.setItem('userRole', 'admin');
-                enterDashboard('admin');
+                sessionStorage.setItem('adminTier', restoredTier);
+                enterDashboard('admin', restoredTier);
+                if (authParam === 'master' && restoredTier !== 'master') {
+                    showToast("⚠️ هذه الصفحة مخصصة للإدارة العليا (Master) فقط.", "warning");
+                }
                 return;
             }
         }
@@ -224,7 +234,9 @@ function checkCurrentSession() {
         showWelcomeScreen();
         if (authRequired) {
             openAdminLoginModal();
-            showToast("يجب تسجيل دخول الإدارة أولاً للوصول إلى هذه الصفحة.", "warning");
+            showToast(authParam === 'master'
+                ? "يجب تسجيل دخول الإدارة العليا (Master) للوصول إلى هذه الصفحة."
+                : "يجب تسجيل دخول الإدارة أولاً للوصول إلى هذه الصفحة.", "warning");
         }
     }
 }
@@ -252,9 +264,13 @@ function openAdminLoginModal() {
         if (rawAdmin) {
             const parsed = JSON.parse(rawAdmin);
             if (parsed && parsed.role === 'admin' && parsed.exp && Date.now() < parsed.exp) {
+                const restoredTier = parsed.tier || 'secretary';
                 sessionStorage.setItem('userRole', 'admin');
-                enterDashboard('admin');
-                showToast("مرحباً بعودتك! تم استعادة جلسة الإدارة تلقائياً.", "success");
+                sessionStorage.setItem('adminTier', restoredTier);
+                enterDashboard('admin', restoredTier);
+                showToast(restoredTier === 'master'
+                    ? "مرحباً بعودتك! تم استعادة جلسة الإدارة العليا تلقائياً."
+                    : "مرحباً بعودتك! تم استعادة جلسة السكرتارية تلقائياً.", "success");
                 return;
             }
         }
@@ -421,20 +437,31 @@ function handleAdminLogin(event) {
     const password = pwdInput ? pwdInput.value.trim() : '';
 
     // التحقق من بيانات الدخول الثابتة
-    if (username.toLowerCase() === 'admin' && password === 'Admin@1122') {
+    const uname = username.toLowerCase();
+    let tier = null;
+    if (uname === 'master' && password === 'Master@410') {
+        tier = 'master';
+    } else if (uname === 'admin' && password === 'Admin@1122') {
+        tier = 'secretary';
+    }
+
+    if (tier) {
         const remember14El = document.getElementById('rememberAdmin14Days');
         const remember14 = remember14El ? remember14El.checked : false;
         const durationMs = remember14 ? (14 * 24 * 60 * 60 * 1000) : (12 * 60 * 60 * 1000);
 
         closeAdminLoginModal();
         sessionStorage.setItem('userRole', 'admin');
+        sessionStorage.setItem('adminTier', tier);
         localStorage.setItem('center_admin_session', JSON.stringify({
             role: 'admin',
+            tier: tier,
             remembered: remember14,
             exp: Date.now() + durationMs
         }));
-        enterDashboard('admin');
-        showToast(remember14 ? "تم تسجيل الدخول بنجاح! سيتم تذكرك لمدة 14 يوم." : "تم تسجيل الدخول بنجاح! مرحباً بالإدارة.", "success");
+        enterDashboard('admin', tier);
+        const roleTitle = tier === 'master' ? 'الإدارة العليا (Master)' : 'السكرتارية';
+        showToast(remember14 ? `تم تسجيل الدخول بنجاح كـ ${roleTitle}! سيتم تذكرك لمدة 14 يوم.` : `تم تسجيل الدخول بنجاح! مرحباً بـ ${roleTitle}.`, "success");
     } else {
         const modalCard = document.getElementById('adminModalCard');
         if (modalCard) {
@@ -450,7 +477,7 @@ function handleAdminLogin(event) {
     }
 }
 
-function enterDashboard(role) {
+function enterDashboard(role, adminTier = null) {
     const welcome = document.getElementById('welcomeScreen');
     const mainApp = document.getElementById('mainAppScreen');
     const roleBadge = document.getElementById('userRoleBadge');
@@ -458,7 +485,9 @@ function enterDashboard(role) {
     if (welcome) welcome.style.display = 'none';
     if (mainApp) mainApp.style.display = 'block';
 
+    const effectiveTier = adminTier || sessionStorage.getItem('adminTier') || 'secretary';
     const adminSections = document.querySelectorAll('.admin-only');
+    const masterSections = document.querySelectorAll('.master-only');
     const receiptBadge = document.getElementById('receiptRequiredBadge');
     const receiptInput = document.getElementById('receiptFile');
 
@@ -477,8 +506,15 @@ function enterDashboard(role) {
             }
         });
 
+        // إخفاء أقسام الإدارة العليا عن السكرتارية
+        if (effectiveTier !== 'master') {
+            masterSections.forEach(sec => sec.style.display = 'none');
+        }
+
         if (roleBadge) {
-            roleBadge.innerHTML = '<span class="user-role-badge badge-admin"><i class="fa-solid fa-user-shield"></i> لوحة الإدارة</span>';
+            roleBadge.innerHTML = effectiveTier === 'master'
+                ? '<span class="user-role-badge badge-admin"><i class="fa-solid fa-crown"></i> الإدارة العليا (Master)</span>'
+                : '<span class="user-role-badge badge-admin"><i class="fa-solid fa-user-shield"></i> لوحة السكرتارية</span>';
         }
     }
 
@@ -505,6 +541,7 @@ function enterDashboard(role) {
 
 function logout() {
     sessionStorage.removeItem('userRole');
+    sessionStorage.removeItem('adminTier');
     localStorage.removeItem('center_admin_session');
     if (typeof window.renderEnterpriseTopNav === 'function') window.renderEnterpriseTopNav();
     showWelcomeScreen();

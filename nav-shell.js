@@ -5,27 +5,34 @@
 (function () {
     const NAV_ITEMS = [
         { href: "index.html", icon: "fa-solid fa-cash-register", label: "التحصيل" },
-        { href: "dashboard.html", icon: "fa-solid fa-chart-pie", label: "لوحة التحكم" },
-        { href: "daily-reports.html", icon: "fa-solid fa-file-invoice-dollar", label: "التقارير والمتابعة" },
-        { href: "pending-payments.html", icon: "fa-solid fa-hourglass-half", label: "العمليات المعلقة" },
+        { href: "dashboard.html", icon: "fa-solid fa-chart-pie", label: "لوحة التحكم", masterOnly: true },
+        { href: "daily-reports.html", icon: "fa-solid fa-file-invoice-dollar", label: "التقارير والمتابعة", masterOnly: true },
+        { href: "pending-payments.html", icon: "fa-solid fa-hourglass-half", label: "العمليات المعلقة", masterOnly: true },
         { href: "students.html", icon: "fa-solid fa-user-graduate", label: "الطلاب" },
         { href: "attendance.html", icon: "fa-solid fa-clipboard-user", label: "الحضور والغياب" },
         { href: "expenses.html", icon: "fa-solid fa-wallet", label: "المصروفات" },
         { href: "student-inquiry.html", icon: "fa-solid fa-magnifying-glass", label: "الاستعلام" }
     ];
 
-    function isAdminSessionActive() {
-        if (sessionStorage.getItem("userRole") === "admin") return true;
+    function getAdminTier() {
+        if (sessionStorage.getItem("userRole") === "admin") {
+            const t = sessionStorage.getItem("adminTier");
+            if (t) return t;
+        }
         try {
             const raw = localStorage.getItem("center_admin_session");
             if (raw) {
                 const parsed = JSON.parse(raw);
                 if (parsed && parsed.role === "admin" && (!parsed.exp || Date.now() < parsed.exp)) {
-                    return true;
+                    return parsed.tier || "secretary";
                 }
             }
         } catch (_) {}
-        return false;
+        return null;
+    }
+
+    function isAdminSessionActive() {
+        return getAdminTier() !== null;
     }
 
     function getCurrentFileName() {
@@ -51,14 +58,17 @@
             }
         }
 
-        if (existing) return;
+        if (existing) existing.remove();
 
         const nav = document.createElement("nav");
         nav.id = "enterpriseTopNav";
         nav.className = "enterprise-top-nav hide-on-print";
         nav.setAttribute("aria-label", "التنقل الرئيسي");
 
-        const linksHtml = NAV_ITEMS.map(item => {
+        const activeTier = getAdminTier();
+        const visibleItems = NAV_ITEMS.filter(item => !item.masterOnly || activeTier === "master");
+
+        const linksHtml = visibleItems.map(item => {
             const isActive = (curFile === item.href.toLowerCase()) || ((curFile === "" || curFile === "/") && item.href === "index.html");
             return `<a href="${item.href}" class="enterprise-nav-link ${isActive ? "active" : ""}">
                 <i class="${item.icon}"></i>

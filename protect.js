@@ -13,29 +13,45 @@
         'dashboard', 'expenses', 'pending-payments', 'daily-reports',
         'students', 'student-inquiry', 'attendance', 'qr-display'
     ];
+    var _masterOnlyPages = [
+        'dashboard', 'pending-payments', 'daily-reports'
+    ];
     var _path = (window.location.pathname || '').toLowerCase();
     var _fileName = _path.split('/').pop().replace(/\.html$/, '');
 
-    function _hasValidAdminSession() {
+    function _getAdminSessionState() {
         try {
-            if (sessionStorage.getItem('userRole') === 'admin') return true;
+            if (sessionStorage.getItem('userRole') === 'admin') {
+                return { valid: true, tier: sessionStorage.getItem('adminTier') || 'secretary' };
+            }
             var raw = localStorage.getItem('center_admin_session');
-            if (!raw) return false;
+            if (!raw) return { valid: false, tier: null };
             var parsed = JSON.parse(raw);
             if (parsed && parsed.role === 'admin' && parsed.exp && Date.now() < parsed.exp) {
+                var tier = parsed.tier || 'secretary';
                 sessionStorage.setItem('userRole', 'admin');
-                return true;
+                sessionStorage.setItem('adminTier', tier);
+                return { valid: true, tier: tier };
             }
             localStorage.removeItem('center_admin_session');
         } catch (e) {}
-        return false;
+        return { valid: false, tier: null };
     }
 
-    if (_adminPages.indexOf(_fileName) !== -1 && !_hasValidAdminSession()) {
-        document.documentElement.style.display = 'none';
-        try { if (window.stop) window.stop(); } catch (e) {}
-        window.location.replace('index.html?auth=required');
-        return;
+    var _sessionState = _getAdminSessionState();
+    if (_adminPages.indexOf(_fileName) !== -1) {
+        if (!_sessionState.valid) {
+            document.documentElement.style.display = 'none';
+            try { if (window.stop) window.stop(); } catch (e) {}
+            window.location.replace('index.html?auth=required');
+            return;
+        }
+        if (_masterOnlyPages.indexOf(_fileName) !== -1 && _sessionState.tier !== 'master') {
+            document.documentElement.style.display = 'none';
+            try { if (window.stop) window.stop(); } catch (e) {}
+            window.location.replace('index.html?auth=master');
+            return;
+        }
     }
 
     // ── كشف نوع الجهاز ───────────────────────────────
