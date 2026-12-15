@@ -441,7 +441,7 @@ function handleAdminLogin(event) {
     let tier = null;
     if (uname === 'master' && password === 'Master@410') {
         tier = 'master';
-    } else if (uname === 'admin' && password === 'Admin@1122') {
+    } else if (uname === 'student' && password === 'Student@410') {
         tier = 'secretary';
     }
 
