@@ -7,10 +7,10 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0">
     <title>نظام إدارة حسابات النجاح</title>
     
-    <!-- خط Cairo من Google Fonts -->
+    <!-- خط IBM Plex Sans Arabic و Inter من Google Fonts -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=Inter:wght@500;600;700&display=swap" rel="stylesheet">
     
     <!-- مكتبة الأيقونات Font Awesome -->
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
@@ -44,53 +44,81 @@
 </div>
 
 <!-- ===================================================
-     1. شاشة الدخول الترحيبية واختيار الرتبة
+     1. شاشة الدخول الترحيبية واختيار البوابة (12-Column Brand Blue & White)
      =================================================== -->
-<div id="welcomeScreen" class="welcome-container">
-    <div class="welcome-top-actions">
-        <button class="theme-toggle-btn" onclick="toggleTheme()" type="button" aria-label="تبديل الوضع">
-            <i class="fa-solid fa-moon"></i>
-            <span>الوضع الليلي</span>
-        </button>
-    </div>
-
-    <div class="welcome-header">
-        <div class="welcome-logo-badge">
-            <i class="fa-solid fa-graduation-cap"></i>
-        </div>
-        <h1 class="welcome-title">مرحبا بك في نظام التحصيل الشهري للسنتر</h1>
-        <p class="welcome-desc">يرجى اختيار صفة الدخول للمتابعة والبدء في استخدام النظام</p>
-    </div>
-
-    <div class="roles-grid">
-        <!-- كارت الطالب -->
-        <div class="role-card student-card" onclick="loginAsStudent()">
-            <div class="role-icon-box">
-                <i class="fa-solid fa-user-graduate"></i>
+<div id="welcomeScreen" class="sc-hero-shell">
+    <div class="sc-hero-topbar">
+        <div class="sc-brand-lockup">
+            <img src="logo.png" alt="شعار سنتر النجاح" decoding="async">
+            <div>
+                <strong>سنتر النجاح التعليمي</strong>
+                <span>منظومة التحصيل والمتابعة الأكاديمية</span>
             </div>
-            <h3>طالب</h3>
-            <p>دفع المصروفات الشهرية وتسجيل بيانات التحصيل ورفع الإيصال</p>
-            <button class="role-btn btn-student" type="button">
-                <span>دخول كطالب</span>
-                <i class="fa-solid fa-arrow-left"></i>
-            </button>
-            <button class="role-btn btn-qr-scan-hero" type="button" onclick="event.stopPropagation(); openStudentQrScannerModal()" title="فتح الكاميرا لمسح كود الغياب والحضور">
-                <i class="fa-solid fa-camera"></i>
-                <span>تسجيل الغياب عبر الـ QR</span>
+        </div>
+        <div class="sc-hero-topbar-actions">
+            <button class="theme-toggle-btn" onclick="toggleTheme()" type="button" aria-label="تبديل الوضع">
+                <i class="fa-solid fa-moon"></i>
+                <span>الوضع الليلي</span>
             </button>
         </div>
+    </div>
 
-        <!-- كارت الإدارة -->
-        <div class="role-card admin-card" onclick="openAdminLoginModal()">
-            <div class="role-icon-box">
-                <i class="fa-solid fa-user-shield"></i>
+    <div class="sc-hero-grid">
+        <div class="sc-hero-copy">
+            <div class="sc-eyebrow-pill">
+                <i class="fa-solid fa-shield-halved"></i>
+                <span>منصة متكاملة لإدارة المركز والطلاب</span>
             </div>
-            <h3>الإدارة</h3>
-            <p>إدارة بيانات المعلمين، تصفية الحسابات، ومتابعة كامل التحصيلات</p>
-            <button class="role-btn btn-admin" type="button">
-                <span>دخول الإدارة</span>
-                <i class="fa-solid fa-arrow-left"></i>
-            </button>
+            <h1>نظام التحصيل الشهري والمتابعة الذكية للسنتر</h1>
+            <p>بوابة موحدة لتسجيل المصروفات الشهرية، متابعة الحضور والغياب عبر الـ QR، وإصدار تقارير الأداء والدرجات بدقة وسرعة.</p>
+            <div class="sc-hero-highlights">
+                <div class="sc-highlight-row">
+                    <i class="fa-solid fa-check"></i>
+                    <span>تسجيل فوري للمدفوعات ورفع الإيصالات مع منع التكرار الشهري</span>
+                </div>
+                <div class="sc-highlight-row">
+                    <i class="fa-solid fa-qrcode"></i>
+                    <span>تحضير لحظي للطلاب بالباركود المتغير وربط مباشر مع المعلمين</span>
+                </div>
+                <div class="sc-highlight-row">
+                    <i class="fa-solid fa-chart-line"></i>
+                    <span>تقارير شهرية ودرجات امتحانات متاحة لولي الأمر في أي وقت</span>
+                </div>
+            </div>
+        </div>
+
+        <div class="sc-hero-portals">
+            <!-- كارت الطالب -->
+            <div class="sc-portal-card is-student" onclick="loginAsStudent()" style="cursor:pointer;">
+                <div class="sc-portal-icon">
+                    <i class="fa-solid fa-user-graduate"></i>
+                </div>
+                <h3>بوابة الطالب</h3>
+                <p>دفع المصروفات الشهرية وتسجيل بيانات التحصيل ورفع الإيصال أو تسجيل الحضور بالباركود.</p>
+                <div style="display:flex;flex-direction:column;gap:8px;">
+                    <button class="role-btn btn-student" type="button" style="margin:0;">
+                        <span>دخول كطالب</span>
+                        <i class="fa-solid fa-arrow-left"></i>
+                    </button>
+                    <button class="role-btn btn-qr-scan-hero" type="button" style="margin:0;" onclick="event.stopPropagation(); openStudentQrScannerModal()" title="فتح الكاميرا لمسح كود الغياب والحضور">
+                        <i class="fa-solid fa-camera"></i>
+                        <span>تسجيل الغياب عبر الـ QR</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- كارت الإدارة -->
+            <div class="sc-portal-card is-admin" onclick="openAdminLoginModal()" style="cursor:pointer;">
+                <div class="sc-portal-icon">
+                    <i class="fa-solid fa-user-shield"></i>
+                </div>
+                <h3>لوحة الإدارة</h3>
+                <p>إدارة الطلاب والمعلمين، تصفية الحسابات، متابعة التقارير المالية، وصلاحيات السكرتارية والإدارة العليا.</p>
+                <button class="role-btn btn-admin" type="button" style="margin-top:auto;">
+                    <span>دخول الإدارة</span>
+                    <i class="fa-solid fa-arrow-left"></i>
+                </button>
+            </div>
         </div>
     </div>
 </div>
@@ -313,7 +341,7 @@
     <!-- 3. قسم التحصيل (متاح للطالب والإدارة معاً) -->
     <div id="sectionPayment" class="section student-allowed">
         <div style="text-align:center; margin-bottom: 16px;">
-            <img src="logo.png" alt="Success Center" class="payment-section-logo">
+            <img src="logo.png" alt="Success Center" class="payment-section-logo" loading="lazy" decoding="async">
         </div>
         <h2><i class="fa-solid fa-receipt" style="color: #10b981;"></i> تحصيل مصروفات طالب</h2>
         
@@ -443,7 +471,7 @@
         
         <!-- زر الاستعلام عن مدفوعات الطالب (للإدارة) -->
         <a href="student-inquiry.html" target="_blank" class="admin-only" style="text-decoration: none; display: block; margin-top: 10px;">
-            <button type="button" class="btn-indigo" style="width: 100%; margin-top: 0; background: linear-gradient(135deg, #4f46e5 0%, #3730a3 100%);">
+            <button type="button" class="btn-indigo" style="width: 100%; margin-top: 0;">
                 <i class="fa-solid fa-magnifying-glass-dollar"></i>
                 <span>الاستعلام عن مدفوعات طالب</span>
             </button>
@@ -451,7 +479,7 @@
 
         <!-- زر مراجعة وتأكيد طلبات الدفع المعلقة (للإدارة العليا فقط) -->
         <a href="pending-payments.html" target="_blank" class="admin-only master-only" style="text-decoration: none; display: block; margin-top: 10px;">
-            <button type="button" class="btn-warning" style="width: 100%; margin-top: 0; background: linear-gradient(135deg, #f59e0b 0%, #d97706 100%); color: #ffffff; border: none; font-weight: 700;">
+            <button type="button" class="btn-warning" style="width: 100%; margin-top: 0;">
                 <i class="fa-solid fa-clock-rotate-left"></i>
                 <span>تأكد من حالات الدفع (الطلبات المعلقة)</span>
             </button>
@@ -459,7 +487,7 @@
 
         <!-- زر صفحة التقارير اليومية للمدفوعات والطباعة (للإدارة العليا فقط) -->
         <a href="daily-reports.html" target="_blank" class="admin-only master-only" style="text-decoration: none; display: block; margin-top: 10px;">
-            <button type="button" style="width: 100%; margin-top: 0; background: linear-gradient(135deg, #0284c7 0%, #0369a1 100%); color: #ffffff; border: none; font-weight: 700; padding: 12px 18px; border-radius: 12px; font-family: var(--font-main); font-size: 14px; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 8px; box-shadow: 0 4px 14px rgba(2, 132, 199, 0.3);">
+            <button type="button" class="btn-indigo" style="width: 100%; margin-top: 0;">
                 <i class="fa-solid fa-file-invoice-dollar"></i>
                 <span>التقارير اليومية للمدفوعات والطباعة</span>
             </button>
@@ -512,18 +540,15 @@
     </div>
 
     <!-- قسم لوحة التحكم والإحصائيات الشاملة والأرباح (خاص بالإدارة العليا فقط) -->
-    <div id="sectionDashboard" class="section admin-only master-only" style="background: linear-gradient(135deg, rgba(99, 102, 241, 0.12) 0%, rgba(245, 158, 11, 0.10) 100%); border: 2px solid rgba(99, 102, 241, 0.35); box-shadow: 0 10px 25px rgba(99, 102, 241, 0.1);">
+    <div id="sectionDashboard" class="section admin-only master-only">
         <div class="responsive-action-row" style="align-items: center;">
             <div class="input-cell">
-                <div style="display: inline-flex; align-items: center; gap: 6px; background: rgba(99, 102, 241, 0.15); color: #6366f1; padding: 4px 10px; border-radius: 8px; font-size: 11.5px; font-weight: 800; margin-bottom: 6px;">
-                    <i class="fa-solid fa-sparkles"></i> لوحة القيادة العليا
-                </div>
-                <h2 style="margin: 0 0 6px 0;"><i class="fa-solid fa-chart-pie" style="color: #6366f1;"></i> داشبورد الإحصائيات الشاملة وأرباح السنتر</h2>
+                <h2 style="margin: 0 0 6px 0;"><i class="fa-solid fa-chart-pie" style="color: #1d4ed8;"></i> داشبورد الإحصائيات الشاملة وأرباح السنتر</h2>
                 <p style="margin: 0; font-size: 13.5px; color: var(--text-muted);">تحليل فوري لتحصيلات المعلمين الشهرية، تحديد نسب خصم المكان، استخراج مستحقات كل مدرس، وحساب صافي أرباح السنتر بعد خصم المصروفات.</p>
             </div>
             <div class="btn-cell">
                 <a href="dashboard.html" target="_blank" style="text-decoration: none; display: block;">
-                    <button type="button" class="btn-indigo" style="margin-top: 0; background: linear-gradient(135deg, #6366f1 0%, #4338ca 100%); box-shadow: 0 4px 16px rgba(99, 102, 241, 0.35); padding: 13px 24px; font-size: 14.5px; font-weight: 800;" title="فتح الداشبورد الشاملة">
+                    <button type="button" class="btn-indigo" style="margin-top: 0;" title="فتح الداشبورد الشاملة">
                         <i class="fa-solid fa-gauge-high"></i>
                         <span>فتح الداشبورد</span>
                     </button>
@@ -533,7 +558,7 @@
     </div>
 
     <!-- 5. قسم بوابة إضافة الطلاب (خاص بالإدارة فقط) -->
-    <div id="sectionManageStudents" class="section admin-only" style="background: linear-gradient(135deg, rgba(99, 102, 241, 0.08) 0%, rgba(16, 185, 129, 0.08) 100%); border-color: rgba(99, 102, 241, 0.3);">
+    <div id="sectionManageStudents" class="section admin-only">
         <div class="responsive-action-row" style="align-items: center;">
             <div class="input-cell">
                 <h2 style="margin: 0 0 6px 0;"><i class="fa-solid fa-users-gear" style="color: #6366f1;"></i> إدارة وتوزيع الطلاب</h2>
@@ -551,7 +576,7 @@
     </div>
 
     <!-- قسم تسجيل الحضور والغياب (خاص بالإدارة) -->
-    <div class="section admin-only" style="background: linear-gradient(135deg, rgba(16,185,129,0.07) 0%, rgba(99,102,241,0.07) 100%); border: 1.5px solid rgba(16,185,129,0.25);">
+    <div class="section admin-only">
         <div class="responsive-action-row" style="align-items: center;">
             <div class="input-cell">
                 <h2 style="margin: 0 0 6px 0;"><i class="fa-solid fa-clipboard-user" style="color: #10b981;"></i> الحضور والغياب</h2>
@@ -559,7 +584,7 @@
             </div>
             <div class="btn-cell">
                 <a href="attendance.html" target="_blank" style="text-decoration: none; display: block;">
-                    <button type="button" style="margin-top:0; background: linear-gradient(135deg,#10b981,#059669); color:#fff; border:none; padding:12px 22px; border-radius:12px; font-family:var(--font-main); font-size:14px; font-weight:700; cursor:pointer; display:flex; align-items:center; gap:8px; box-shadow:0 4px 14px rgba(16,185,129,.3);" title="فتح صفحة الحضور والغياب">
+                    <button type="button" class="btn-primary" style="margin-top:0;" title="فتح صفحة الحضور والغياب">
                         <i class="fa-solid fa-arrow-up-right-from-square"></i>
                         <span>تسجيل الحضور</span>
                     </button>
@@ -569,7 +594,7 @@
     </div>
 
     <!-- قسم الاستعلام عن مدفوعات الطلاب (خاص بالإدارة) -->
-    <div class="section admin-only" style="background: linear-gradient(135deg, rgba(79,70,229,0.07) 0%, rgba(16,185,129,0.07) 100%); border: 1.5px solid rgba(79,70,229,0.25);">
+    <div class="section admin-only">
         <div class="responsive-action-row" style="align-items: center;">
             <div class="input-cell">
                 <h2 style="margin: 0 0 6px 0;"><i class="fa-solid fa-magnifying-glass-dollar" style="color: #4f46e5;"></i> الاستعلام عن مدفوعات الطلاب</h2>
@@ -577,7 +602,7 @@
             </div>
             <div class="btn-cell">
                 <a href="student-inquiry.html" target="_blank" style="text-decoration: none; display: block;">
-                    <button type="button" class="btn-indigo" style="margin-top:0; background: linear-gradient(135deg,#4f46e5,#4338ca);" title="فتح شاشة الاستعلام">
+                    <button type="button" class="btn-indigo" style="margin-top:0;" title="فتح شاشة الاستعلام">
                         <i class="fa-solid fa-arrow-up-right-from-square"></i>
                         <span>الاستعلام عن طالب</span>
                     </button>
@@ -587,7 +612,7 @@
     </div>
 
     <!-- قسم إدارة المصروفات والمخرجات (خاص بالإدارة) -->
-    <div class="section admin-only" style="background: linear-gradient(135deg, rgba(239,68,68,0.07) 0%, rgba(245,158,11,0.07) 100%); border: 1.5px solid rgba(239,68,68,0.25);">
+    <div class="section admin-only">
         <div class="responsive-action-row" style="align-items: center;">
             <div class="input-cell">
                 <h2 style="margin: 0 0 6px 0;"><i class="fa-solid fa-wallet" style="color: #ef4444;"></i> حساب المصروفات والمخرجات</h2>
@@ -595,7 +620,7 @@
             </div>
             <div class="btn-cell">
                 <a href="expenses.html" target="_blank" style="text-decoration: none; display: block;">
-                    <button type="button" style="margin-top:0; background: linear-gradient(135deg,#ef4444,#dc2626); color:#fff; border:none; padding:12px 22px; border-radius:12px; font-family:var(--font-main); font-size:14px; font-weight:700; cursor:pointer; display:flex; align-items:center; gap:8px; box-shadow:0 4px 14px rgba(239,68,68,.3);" title="فتح صفحة المصروفات">
+                    <button type="button" class="btn-danger" style="margin-top:0;" title="فتح صفحة المصروفات">
                         <i class="fa-solid fa-arrow-up-right-from-square"></i>
                         <span>إدارة المصروفات</span>
                     </button>
@@ -605,21 +630,60 @@
     </div>
 
     <!-- قسم تقارير التحصيل اليومية والطباعة (خاص بالإدارة العليا فقط) -->
-    <div class="section admin-only master-only" style="background: linear-gradient(135deg, rgba(2,132,199,0.07) 0%, rgba(16,185,129,0.07) 100%); border: 1.5px solid rgba(2,132,199,0.25);">
+    <div class="section admin-only master-only">
         <div class="responsive-action-row" style="align-items: center;">
             <div class="input-cell">
-                <h2 style="margin: 0 0 6px 0;"><i class="fa-solid fa-file-invoice-dollar" style="color: #0284c7;"></i> تقارير التحصيل اليومية والطباعة</h2>
+                <h2 style="margin: 0 0 6px 0;"><i class="fa-solid fa-file-invoice-dollar" style="color: #1d4ed8;"></i> تقارير التحصيل اليومية والطباعة</h2>
                 <p style="margin: 0; font-size: 13.5px; color: var(--text-muted);">عرض كشف مدفوعات أي يوم محدد، وتوزيع الإيراد على المعلمين، وطباعة كشف الحساب اليومي المعتمد بنقرة واحدة.</p>
             </div>
             <div class="btn-cell">
                 <a href="daily-reports.html" target="_blank" style="text-decoration: none; display: block;">
-                    <button type="button" style="margin-top:0; background: linear-gradient(135deg,#0284c7,#0369a1); color:#fff; border:none; padding:12px 22px; border-radius:12px; font-family:var(--font-main); font-size:14px; font-weight:700; cursor:pointer; display:flex; align-items:center; gap:8px; box-shadow:0 4px 14px rgba(2,132,199,.3);" title="فتح صفحة التقارير اليومية">
+                    <button type="button" class="btn-indigo" style="margin-top: 0;" title="فتح صفحة التقارير اليومية">
                         <i class="fa-solid fa-arrow-up-right-from-square"></i>
                         <span>التقارير اليومية</span>
                     </button>
                 </a>
             </div>
         </div>
+    </div>
+
+    <!-- قسم إدارة حسابات المعلمين ومنصة أولياء الأمور (خاص بالإدارة العليا فقط) -->
+    <div id="sectionTeachersPortalAdmin" class="section admin-only master-only">
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:14px;">
+            <h2 style="margin:0;"><i class="fa-solid fa-chalkboard-user" style="color:#0f766e;"></i> حسابات المعلمين ومنصة أولياء الأمور</h2>
+            <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+                <button type="button" onclick="loadTeacherPortalAccounts()" class="btn-secondary" style="margin:0;width:auto;min-height:40px;height:40px;padding:0 14px;font-size:13px;display:inline-flex;align-items:center;justify-content:center;gap:6px;white-space:nowrap;"><i class="fa-solid fa-rotate"></i><span>تحديث الحسابات</span></button>
+                <a href="teacher-portal.html" target="_blank" style="text-decoration:none;display:inline-flex;">
+                    <button type="button" class="btn-primary" style="margin:0;width:auto;min-height:40px;height:40px;padding:0 14px;font-size:13px;display:inline-flex;align-items:center;justify-content:center;gap:6px;white-space:nowrap;"><i class="fa-solid fa-chalkboard-user"></i><span>فتح منصة المعلمين</span></button>
+                </a>
+                <button type="button" onclick="copyParentPortalLink()" class="btn-indigo" style="margin:0;width:auto;min-height:40px;height:40px;padding:0 14px;font-size:13px;display:inline-flex;align-items:center;justify-content:center;gap:6px;white-space:nowrap;"><i class="fa-solid fa-share-nodes"></i><span>نسخ رابط ولي الأمر</span></button>
+            </div>
+        </div>
+
+        <div class="grid-2">
+            <div>
+                <label><i class="fa-solid fa-user-tie"></i> المعلم:</label>
+                <select id="portalTeacherSelect">
+                    <option value="">-- اختر المعلم --</option>
+                </select>
+            </div>
+            <div>
+                <label><i class="fa-solid fa-user"></i> اسم المستخدم للمعلم:</label>
+                <input type="text" id="portalTeacherUsername" placeholder="مثال: ahmed_math" dir="ltr">
+            </div>
+        </div>
+
+        <div class="responsive-action-row" style="margin-top:10px;">
+            <div class="input-cell">
+                <label style="margin-top:0;"><i class="fa-solid fa-key"></i> كلمة المرور للمعلم:</label>
+                <input type="text" id="portalTeacherPassword" placeholder="أدخل كلمة المرور..." dir="ltr">
+            </div>
+            <div class="btn-cell">
+                <button type="button" class="btn-primary" style="margin:0;" onclick="createTeacherPortalAccount()"><i class="fa-solid fa-user-plus"></i> حفظ حساب المعلم</button>
+            </div>
+        </div>
+
+        <div id="portalAccountsListBox" style="margin-top:14px;"></div>
     </div>
 
 </div>
@@ -696,11 +760,9 @@
     </div>
 </footer>
 
-<!-- مكتبة مسح الـ QR عبر الكاميرا html5-qrcode -->
-<script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
-
-<!-- ملف الجافاسكريبت الخارجي -->
+<!-- مكتبة مسح الـ QR عبر الكاميرا يتم تحميلها كسولاً (Lazy Loading) فقط عند فتح الماسح -->
 <script src="script.js?v=1793827311108"></script>
     <script src="nav-shell.js?v=20261212"></script>
+    <script src="privacy-mask.js?v=20261227"></script>
 </body>
 </html>

@@ -109,9 +109,9 @@
 
         /* بطاقة ملخص الطالب */
         .student-profile-card {
-            background: linear-gradient(135deg, rgba(99, 102, 241, 0.08) 0%, rgba(16, 185, 129, 0.08) 100%);
-            border: 1.5px solid rgba(99, 102, 241, 0.25);
-            border-radius: 16px;
+            background: var(--card-bg);
+            border: 1px solid var(--card-border);
+            border-radius: 12px;
             padding: 20px;
             margin-bottom: 24px;
             display: flex;
@@ -128,16 +128,16 @@
         }
 
         .student-avatar {
-            width: 58px;
-            height: 58px;
-            border-radius: 16px;
-            background: linear-gradient(135deg, #6366f1, #4f46e5);
+            width: 54px;
+            height: 54px;
+            border-radius: 12px;
+            background: #1d4ed8;
             color: #fff;
             display: flex;
             align-items: center;
             justify-content: center;
-            font-size: 26px;
-            box-shadow: 0 8px 18px rgba(99, 102, 241, 0.3);
+            font-size: 24px;
+            box-shadow: none;
             flex-shrink: 0;
         }
 
@@ -506,26 +506,24 @@
             margin-top: 55px;
             padding: 48px 24px;
             text-align: center;
-            background: var(--section-bg);
-            backdrop-filter: blur(10px);
-            -webkit-backdrop-filter: blur(10px);
+            background: var(--card-bg);
             border: 1.5px dashed var(--border-color);
-            border-radius: 20px;
+            border-radius: 14px;
             box-shadow: 0 4px 16px rgba(0, 0, 0, 0.02);
             transition: all 0.3s ease;
         }
 
         .empty-state-icon-wrapper {
-            width: 76px;
-            height: 76px;
-            margin: 0 auto 16px;
-            border-radius: 22px;
-            background: linear-gradient(135deg, rgba(99, 102, 241, 0.12) 0%, rgba(16, 185, 129, 0.12) 100%);
-            border: 1.5px solid rgba(99, 102, 241, 0.22);
+            width: 64px;
+            height: 64px;
+            margin: 0 auto 14px;
+            border-radius: 14px;
+            background: rgba(29, 78, 216, 0.08);
+            border: 1px solid rgba(29, 78, 216, 0.2);
             display: flex;
             align-items: center;
             justify-content: center;
-            box-shadow: 0 8px 20px rgba(99, 102, 241, 0.1);
+            box-shadow: none;
         }
 
         .empty-state-icon {
@@ -584,7 +582,7 @@
         <!-- شريط الرأس -->
         <div class="header-bar">
             <div class="brand-wrapper">
-                <img src="logo.png" alt="Success Center" class="header-logo">
+                <img src="logo.png" alt="Success Center" class="header-logo" loading="lazy" decoding="async">
                 <div class="brand-text">
                     <h1>الاستعلام عن مدفوعات الطلاب</h1>
                     <p>البحث عن أي طالب واستعراض الشهور المسددة والمدرسين المسجل معهم</p>
@@ -714,6 +712,7 @@
 
     <script src="student-inquiry.js"></script>
     <script src="nav-shell.js?v=20261212"></script>
+    <script src="privacy-mask.js?v=20261227"></script>
 </body>
 </html>
 

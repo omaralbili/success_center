@@ -25,7 +25,7 @@
     <style>
         :root {
             --cyan-primary: #0284c7;
-            --cyan-gradient: linear-gradient(135deg, #0284c7 0%, #0369a1 100%);
+            --cyan-gradient: #1d4ed8;
             --cyan-soft-bg: rgba(2, 132, 199, 0.08);
             --cyan-border: rgba(2, 132, 199, 0.25);
         }
@@ -181,8 +181,8 @@
         }
 
         .dash-tab-btn.tab-unpaid.active {
-            background: linear-gradient(135deg, #e11d48 0%, #be123c 100%);
-            box-shadow: 0 4px 12px rgba(225, 29, 72, 0.25);
+            background: #dc2626;
+            box-shadow: none;
         }
 
         .tab-count-pill {
@@ -233,7 +233,7 @@
         .unpaid-progress-fill {
             height: 100%;
             border-radius: 999px;
-            background: linear-gradient(90deg, #10b981, #059669);
+            background: #0f766e;
             transition: width 0.3s ease;
         }
 
@@ -250,7 +250,7 @@
         }
 
         .btn-pdf-unpaid {
-            background: linear-gradient(135deg, #e11d48 0%, #be123c 100%);
+            background: #dc2626;
             color: #ffffff;
             border: none;
             padding: 10px 16px;
@@ -506,7 +506,7 @@
 
         /* أزرار الإجراءات العلوية */
         .btn-print-action {
-            background: linear-gradient(135deg, #10b981 0%, #059669 100%);
+            background: #0f766e;
             color: #ffffff;
             border: none;
             padding: 10px 20px;
@@ -529,7 +529,7 @@
         }
 
         .btn-excel-action {
-            background: linear-gradient(135deg, #0284c7 0%, #0369a1 100%);
+            background: #1d4ed8;
             color: #ffffff;
             border: none;
             padding: 10px 18px;
@@ -608,7 +608,6 @@
             right: 0;
             bottom: 0;
             background: rgba(15, 23, 42, 0.75);
-            backdrop-filter: blur(8px);
             z-index: 99999;
             align-items: center;
             justify-content: center;
@@ -907,7 +906,7 @@
                         <span>الرئيسية</span>
                     </a>
                     <div style="display: flex; align-items: center; gap: 12px;">
-                        <img src="logo.png" alt="شعار السنتر" style="width: 44px; height: 44px; object-fit: contain;">
+                        <img src="logo.png" alt="شعار السنتر" style="width: 44px; height: 44px; object-fit: contain;" loading="lazy" decoding="async">
                         <div>
                             <h1 style="margin: 0; font-size: 20px; font-weight: 900; color: var(--text-color);">لوحة التقارير اليومية والشهرية</h1>
                             <p style="margin: 2px 0 0 0; font-size: 12.5px; color: var(--text-muted);">تقارير التحصيل اليومية والشهرية ومتابعة الطلاب غير المسددين لكل معلم</p>
@@ -1338,7 +1337,7 @@
                 <button type="button" onclick="closeReceiptModalDirect()" style="background: none; border: none; font-size: 22px; cursor: pointer; color: var(--text-muted);">&times;</button>
             </div>
             <div class="receipt-modal-body">
-                <img id="modalReceiptImg" src="" alt="إيصال الدفع" onerror="onReceiptImgError()">
+                <img id="modalReceiptImg" src="" alt="إيصال الدفع" loading="lazy" decoding="async" onerror="onReceiptImgError()">
                 <div id="modalReceiptFallback" style="display: none; text-align: center; padding: 20px;">
                     <i class="fa-solid fa-image-slash" style="font-size: 40px; color: #ef4444; margin-bottom: 10px; display: block;"></i>
                     <p style="margin: 0 0 12px 0; color: var(--text-color); font-weight: 700;">تعذر التحميل المباشر للصورة</p>
@@ -1383,6 +1382,7 @@
     <!-- سكربت التقارير اليومية -->
     <script src="daily-reports.js?v=1793827311108"></script>
     <script src="nav-shell.js?v=20261212"></script>
+    <script src="privacy-mask.js?v=20261227"></script>
 </body>
 </html>
 

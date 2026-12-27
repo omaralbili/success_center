@@ -227,7 +227,7 @@
         <!-- شريط الرأس -->
         <div class="header-bar">
             <div class="brand-wrapper">
-                <img src="logo.png" alt="Success Center" class="header-logo">
+                <img src="logo.png" alt="Success Center" class="header-logo" loading="lazy" decoding="async">
                 <div class="brand-text">
                     <h1>سجل المصروفات والمخرجات</h1>
                     <p>تسجيل وحساب كافة المصاريف التشغيلية ومخرجات السنتر ومتابعتها لحظياً</p>
@@ -358,7 +358,7 @@
                 </div>
 
                 <div class="form-action-buttons">
-                    <button type="submit" id="btnSubmitExpense" class="btn-success" style="background: linear-gradient(135deg, #ef4444 0%, #dc2626 100%);">
+                    <button type="submit" id="btnSubmitExpense" class="btn-danger">
                         <i class="fa-solid fa-floppy-disk"></i>
                         <span id="btnSubmitText">حفظ المصروف في الشيت</span>
                     </button>
@@ -468,6 +468,7 @@
     <!-- ملف الجافاسكريبت الخاص بالمصروفات -->
     <script src="expenses.js"></script>
     <script src="nav-shell.js?v=20261212"></script>
+    <script src="privacy-mask.js?v=20261227"></script>
 </body>
 </html>
 

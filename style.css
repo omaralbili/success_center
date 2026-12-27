@@ -1911,26 +1911,72 @@ button.btn-danger:hover {
     box-shadow: 0 4px 10px rgba(0, 0, 0, 0.12);
 }
 
-/* زر انستا باي (بنفسجي مميز) */
-.btn-instapay-pay {
-    background: linear-gradient(135deg, #7c3aed 0%, #5b21b6 100%);
-    color: #ffffff;
-    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
-}
-
-.btn-instapay-pay:hover {
-    box-shadow: 0 4px 10px rgba(0, 0, 0, 0.12);
-}
-
-/* زر فودافون كاش (أحمر فودافون) */
+/* زر انستا باي وفودافون كاش — موحد بهوية الأزرق والأبيض */
+.btn-instapay-pay,
 .btn-vodafone-pay {
-    background: linear-gradient(135deg, #e60000 0%, #b30000 100%);
-    color: #ffffff;
-    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
+    background: var(--bg-card, #ffffff);
+    color: var(--text-main, #102A56);
+    border: 1.5px solid var(--border-color, #DCE6F4);
+    box-shadow: 0 2px 8px rgba(16, 42, 86, 0.05);
+    transition: all 0.2s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
+.btn-instapay-pay i,
+.btn-vodafone-pay i {
+    width: 32px;
+    height: 32px;
+    border-radius: 8px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    background: rgba(23, 105, 210, 0.1);
+    color: #1769D2;
+    font-size: 14px;
+    flex-shrink: 0;
+    transition: all 0.2s ease;
+}
+
+.btn-instapay-pay:hover,
 .btn-vodafone-pay:hover {
-    box-shadow: 0 4px 10px rgba(0, 0, 0, 0.12);
+    background: #EAF3FF;
+    border-color: #1769D2;
+    color: #102A56;
+    transform: translateY(-2px);
+    box-shadow: 0 8px 20px rgba(23, 105, 210, 0.14);
+}
+
+.btn-instapay-pay:hover i,
+.btn-vodafone-pay:hover i {
+    background: #1769D2;
+    color: #ffffff;
+}
+
+[data-theme="dark"] .btn-instapay-pay,
+[data-theme="dark"] .btn-vodafone-pay {
+    background: #121E32;
+    color: #F8FAFC;
+    border-color: rgba(49, 139, 250, 0.24);
+    box-shadow: none;
+}
+
+[data-theme="dark"] .btn-instapay-pay i,
+[data-theme="dark"] .btn-vodafone-pay i {
+    background: rgba(49, 139, 250, 0.15);
+    color: #318BFA;
+}
+
+[data-theme="dark"] .btn-instapay-pay:hover,
+[data-theme="dark"] .btn-vodafone-pay:hover {
+    background: rgba(49, 139, 250, 0.12);
+    border-color: #318BFA;
+    color: #ffffff;
+    box-shadow: 0 8px 20px rgba(11, 18, 32, 0.45);
+}
+
+[data-theme="dark"] .btn-instapay-pay:hover i,
+[data-theme="dark"] .btn-vodafone-pay:hover i {
+    background: #318BFA;
+    color: #ffffff;
 }
 
 /* نوافذ الدفع المنبثقة */
@@ -1939,14 +1985,10 @@ button.btn-danger:hover {
     text-align: center;
 }
 
-.instapay-modal-icon {
-    background: linear-gradient(135deg, #7c3aed 0%, #5b21b6 100%) !important;
-    box-shadow: 0 8px 20px rgba(124, 58, 237, 0.4) !important;
-}
-
+.instapay-modal-icon,
 .vodafone-modal-icon {
-    background: linear-gradient(135deg, #e60000 0%, #b30000 100%) !important;
-    box-shadow: 0 8px 20px rgba(230, 0, 0, 0.4) !important;
+    background: linear-gradient(135deg, #1769D2 0%, #102A56 100%) !important;
+    box-shadow: 0 8px 20px rgba(23, 105, 210, 0.3) !important;
 }
 
 .payment-modal-body {
@@ -3212,6 +3254,934 @@ button.btn-danger:hover {
 
         .section {
             padding: 14px 12px !important;
+        }
+    }
+}
+
+/* ===================================================
+   High-Craft SaaS / Enterprise Design System (Stripe & Linear Inspired)
+   =================================================== */
+@media screen {
+    :root {
+        --bg-page: #f3f5f8;
+        --card-bg: #ffffff;
+        --card-border: #e2e8f0;
+        --card-shadow: 0 1px 2px rgba(15, 23, 42, 0.04), 0 8px 20px -6px rgba(15, 23, 42, 0.06);
+        --bg-secondary: #f8fafc;
+        --border-color: #e2e8f0;
+        --text-title: #0f172a;
+        --text-heading: #1e293b;
+        --text-body: #334155;
+        --text-muted: #64748b;
+        --input-bg: #f8fafc;
+        --input-border: #cbd5e1;
+    }
+
+    [data-theme="dark"] {
+        --bg-page: #090d16;
+        --card-bg: #111827;
+        --card-border: #1f2937;
+        --card-shadow: 0 1px 2px rgba(0, 0, 0, 0.4), 0 10px 28px -8px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.04);
+        --bg-secondary: #161f30;
+        --border-color: #1f2937;
+        --text-title: #f8fafc;
+        --text-heading: #f1f5f9;
+        --text-body: #cbd5e1;
+        --text-muted: #94a3b8;
+        --input-bg: #0b111e;
+        --input-border: #263244;
+    }
+
+    body {
+        background-color: var(--bg-page) !important;
+        color: var(--text-body);
+        letter-spacing: -0.005em;
+    }
+
+    .section,
+    .filter-panel-card,
+    .table-panel-card,
+    .teachers-breakdown-card,
+    .kpi-card-rep,
+    .kpi-card,
+    .chart-card-box,
+    .table-card-box,
+    .widget-card,
+    .pending-card,
+    .student-profile-card,
+    .teacher-pay-card,
+    .app-header {
+        background: var(--card-bg) !important;
+        border: 1px solid var(--card-border) !important;
+        border-radius: 14px !important;
+        box-shadow: var(--card-shadow) !important;
+    }
+
+    .section {
+        padding: 22px 24px !important;
+        margin-bottom: 18px !important;
+    }
+
+    /* أزرار بملمس احترافي متقن (Tactile Micro-Bevel) */
+    .btn-success,
+    .btn-primary,
+    .btn-indigo,
+    .btn-danger,
+    .btn-warning,
+    .btn-secondary,
+    .btn-payment,
+    .btn-print-action,
+    .btn-excel-action,
+    .btn-pdf-unpaid {
+        background-image: none !important;
+        border-radius: 10px !important;
+        min-height: 44px;
+        box-shadow: 0 1px 2px rgba(15, 23, 42, 0.1), inset 0 1px 0 rgba(255, 255, 255, 0.16) !important;
+        font-weight: 700 !important;
+        transition: background-color 0.15s ease, transform 0.12s ease, box-shadow 0.15s ease !important;
+    }
+
+    .btn-success:active,
+    .btn-primary:active,
+    .btn-indigo:active,
+    .btn-danger:active,
+    .btn-warning:active {
+        transform: scale(0.985) !important;
+    }
+
+    .btn-indigo,
+    .btn-admin {
+        background-color: #2563eb !important;
+        color: #ffffff !important;
+    }
+    .btn-indigo:hover,
+    .btn-admin:hover {
+        background-color: #1d4ed8 !important;
+        box-shadow: 0 4px 12px rgba(37, 99, 235, 0.25), inset 0 1px 0 rgba(255, 255, 255, 0.16) !important;
+    }
+
+    .btn-success,
+    .btn-primary,
+    .btn-student {
+        background-color: #0d9488 !important;
+        color: #ffffff !important;
+    }
+    .btn-success:hover,
+    .btn-primary:hover,
+    .btn-student:hover {
+        background-color: #0f766e !important;
+        box-shadow: 0 4px 12px rgba(13, 148, 136, 0.25), inset 0 1px 0 rgba(255, 255, 255, 0.16) !important;
+    }
+
+    .btn-danger,
+    .btn-pdf-unpaid {
+        background-color: #dc2626 !important;
+        color: #ffffff !important;
+    }
+    .btn-danger:hover,
+    .btn-pdf-unpaid:hover {
+        background-color: #b91c1c !important;
+    }
+
+    .btn-warning {
+        background-color: #d97706 !important;
+        color: #ffffff !important;
+    }
+    .btn-warning:hover {
+        background-color: #b45309 !important;
+    }
+
+    .btn-secondary {
+        background-color: var(--bg-secondary) !important;
+        color: var(--text-heading) !important;
+        border: 1px solid var(--border-color) !important;
+        box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04) !important;
+    }
+    .btn-secondary:hover {
+        background-color: var(--border-color) !important;
+    }
+
+    /* حقول الإدخال */
+    input:not([type="checkbox"]):not([type="radio"]),
+    select,
+    textarea {
+        border-radius: 10px !important;
+        border: 1px solid var(--input-border) !important;
+        background: var(--input-bg) !important;
+        color: var(--input-color) !important;
+        min-height: 44px;
+    }
+
+    input:not([type="checkbox"]):not([type="radio"]):focus,
+    select:focus,
+    textarea:focus {
+        background: var(--card-bg) !important;
+        border-color: #2563eb !important;
+        box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.16) !important;
+    }
+
+    /* عناوين الأقسام */
+    .section h2 {
+        font-size: 16.5px !important;
+        font-weight: 800 !important;
+        color: var(--text-title) !important;
+        letter-spacing: -0.01em;
+        padding-bottom: 12px;
+        border-bottom: 1px solid var(--border-color);
+        margin-bottom: 18px !important;
+    }
+
+    /* شاشة الترحيب */
+    .welcome-container {
+        border-radius: 18px !important;
+        border: 1px solid var(--card-border) !important;
+        box-shadow: 0 12px 36px -10px rgba(15, 23, 42, 0.12) !important;
+    }
+
+    .welcome-logo-badge {
+        border-radius: 14px !important;
+        background: #2563eb !important;
+        box-shadow: 0 6px 16px rgba(37, 99, 235, 0.25) !important;
+        animation: none !important;
+    }
+
+    .role-card {
+        border-radius: 14px !important;
+        background: var(--bg-secondary) !important;
+        border: 1px solid var(--border-color) !important;
+        transition: border-color 0.2s ease, box-shadow 0.2s ease, transform 0.18s ease !important;
+    }
+
+    .role-card:hover {
+        transform: translateY(-2px) !important;
+        border-color: #2563eb !important;
+        box-shadow: 0 8px 20px -6px rgba(37, 99, 235, 0.18) !important;
+    }
+
+    .role-icon-box {
+        border-radius: 12px !important;
+        box-shadow: 0 4px 12px rgba(15, 23, 42, 0.12) !important;
+    }
+
+    /* شريط التنقل العلوي بمظهر Stripe / Linear */
+    .enterprise-top-nav {
+        border-radius: 14px !important;
+        border: 1px solid var(--card-border) !important;
+        box-shadow: var(--card-shadow) !important;
+        padding: 10px 16px !important;
+    }
+
+    .enterprise-nav-link.active {
+        background: #2563eb !important;
+        color: #ffffff !important;
+        border-color: #2563eb !important;
+        box-shadow: 0 2px 6px rgba(37, 99, 235, 0.25) !important;
+    }
+
+    [data-theme="dark"] .enterprise-nav-link.active {
+        background: #2563eb !important;
+        color: #ffffff !important;
+        border-color: #3b82f6 !important;
+    }
+
+    /* شارات الحالة الاحترافية */
+    .user-role-badge {
+        border-radius: 8px !important;
+        font-size: 12px !important;
+        font-weight: 800 !important;
+        padding: 5px 12px !important;
+    }
+
+    /* جدول احترافي بخطوط دقيقة */
+    .report-table th,
+    .dash-table th,
+    .tp-table th {
+        font-size: 12.5px !important;
+        font-weight: 800 !important;
+        color: var(--text-muted) !important;
+        background: var(--bg-secondary) !important;
+        padding: 11px 12px !important;
+    }
+
+    .report-table td,
+    .dash-table td,
+    .tp-table td {
+        border-bottom: 1px solid var(--border-color) !important;
+        padding: 11px 12px !important;
+    }
+
+    /* Lazy Rendering */
+    .section,
+    .pending-card,
+    .teacher-pay-card,
+    .table-panel-card {
+        content-visibility: auto;
+        contain-intrinsic-size: auto 260px;
+    }
+}
+
+/* ===================================================
+   Success Center Official Brand Design System
+   Palette Light: #102A56 | #1769D2 | #318BFA | #EAF3FF | #F5F8FC | #FFFFFF | #17243A | #718096 | #E5EAF2
+   Palette Dark:  #0B1220 | #101B2D | #152238 | #1C2B43 | #4A9AFF | #F1F5FC | #A5B3C7
+   =================================================== */
+@media screen {
+    :root {
+        --font-main: 'IBM Plex Sans Arabic', 'Inter', 'Cairo', system-ui, -apple-system, sans-serif;
+
+        --navy-deep: #102A56;
+        --brand-blue: #1769D2;
+        --bright-blue: #318BFA;
+        --light-blue: #EAF3FF;
+
+        --bg-page: #F5F8FC;
+        --sidebar-bg: #FFFFFF;
+        --card-bg: #FFFFFF;
+        --elevated-surface: #FFFFFF;
+        --card-border: #E5EAF2;
+        --card-shadow: 0 1px 2px rgba(16, 42, 86, 0.04), 0 4px 14px -4px rgba(16, 42, 86, 0.05);
+        --section-bg: #FFFFFF;
+        --section-border: #E5EAF2;
+        --section-hover-border: #CBD8EA;
+        --bg-secondary: #EDF3FA;
+        --border-color: #E5EAF2;
+
+        --text-color: #17243A;
+        --text-title: #102A56;
+        --text-heading: #17243A;
+        --text-body: #17243A;
+        --text-muted: #5A6B82;
+
+        --input-bg: #FFFFFF;
+        --input-border: #D4DFEE;
+        --input-color: #17243A;
+
+        --brand-primary: #1769D2;
+        --brand-primary-hover: #102A56;
+        --btn-primary-bg: #102A56;
+        --btn-indigo-bg: #1769D2;
+
+        --qr-bg: #FFFFFF;
+        --qr-border: #D4DFEE;
+        --qr-text: #17243A;
+
+        --loading-bg: rgba(245, 248, 252, 0.94);
+        --loading-text: #1769D2;
+
+        --toggle-bg: #EDF3FA;
+        --toggle-text: #102A56;
+        --toggle-border: #D4DFEE;
+        --toggle-hover: #EAF3FF;
+
+        --motion-micro: 175ms cubic-bezier(0.2, 0.8, 0.2, 1);
+        --motion-ui: 280ms cubic-bezier(0.16, 1, 0.3, 1);
+        --motion-reveal: 380ms cubic-bezier(0.16, 1, 0.3, 1);
+    }
+
+    [data-theme="dark"] {
+        --bg-page: #0B1220;
+        --sidebar-bg: #101B2D;
+        --card-bg: #152238;
+        --elevated-surface: #1C2B43;
+        --card-border: #223450;
+        --card-shadow: 0 1px 3px rgba(0, 0, 0, 0.36), inset 0 1px 0 rgba(255, 255, 255, 0.04);
+        --section-bg: #152238;
+        --section-border: #223450;
+        --section-hover-border: #318BFA;
+        --bg-secondary: #1C2B43;
+        --border-color: #223450;
+
+        --brand-blue: #4A9AFF;
+        --bright-blue: #4A9AFF;
+        --brand-primary: #4A9AFF;
+        --brand-primary-hover: #318BFA;
+        --btn-primary-bg: #1769D2;
+        --btn-indigo-bg: #1769D2;
+
+        --text-color: #F1F5FC;
+        --text-title: #F1F5FC;
+        --text-heading: #F1F5FC;
+        --text-body: #E2E9F5;
+        --text-muted: #A5B3C7;
+
+        --input-bg: #101B2D;
+        --input-border: #273B5B;
+        --input-color: #F1F5FC;
+
+        --qr-bg: #101B2D;
+        --qr-border: #273B5B;
+        --qr-text: #F1F5FC;
+
+        --loading-bg: rgba(11, 18, 32, 0.92);
+        --loading-text: #4A9AFF;
+
+        --toggle-bg: #1C2B43;
+        --toggle-text: #F1F5FC;
+        --toggle-border: #2A3F61;
+        --toggle-hover: #243654;
+    }
+
+    body {
+        font-family: var(--font-main) !important;
+        background-color: var(--bg-page) !important;
+        color: var(--text-body) !important;
+        transition: background-color var(--motion-ui), color var(--motion-ui);
+    }
+
+    /* ── بطاقات وأقسام متناسقة بنمط ERP SaaS ── */
+    .section,
+    .filter-panel-card,
+    .table-panel-card,
+    .teachers-breakdown-card,
+    .kpi-card-rep,
+    .kpi-card,
+    .chart-card-box,
+    .table-card-box,
+    .widget-card,
+    .pending-card,
+    .student-profile-card,
+    .teacher-pay-card,
+    .app-header {
+        background: var(--card-bg) !important;
+        border: 1px solid var(--card-border) !important;
+        border-radius: 12px !important;
+        box-shadow: var(--card-shadow) !important;
+        transition: border-color var(--motion-micro), box-shadow var(--motion-ui), background-color var(--motion-ui);
+    }
+
+    [data-theme="dark"] .enterprise-top-nav {
+        background: var(--sidebar-bg) !important;
+        border-bottom-color: var(--card-border) !important;
+    }
+
+    [data-theme="dark"] .modal-card {
+        background: var(--card-bg) !important;
+        border-color: var(--elevated-surface) !important;
+    }
+
+    /* ── أرقام مالية وجداول بدقة عالية (tabular-nums) ── */
+    .kpi-value,
+    .kpi-val,
+    .kpi-rep-val,
+    .amount-val,
+    table td,
+    table th {
+        font-variant-numeric: tabular-nums;
+    }
+
+    table {
+        border-collapse: separate;
+        border-spacing: 0;
+    }
+
+    table thead th {
+        background: var(--bg-secondary) !important;
+        color: var(--text-heading) !important;
+        border-bottom: 1px solid var(--border-color) !important;
+        font-weight: 700 !important;
+        font-size: 12.5px !important;
+        letter-spacing: 0.01em;
+    }
+
+    table tbody tr {
+        transition: background-color var(--motion-micro);
+    }
+
+    table tbody tr:hover td {
+        background: rgba(23, 105, 210, 0.04) !important;
+    }
+
+    [data-theme="dark"] table tbody tr:hover td {
+        background: rgba(74, 154, 255, 0.08) !important;
+    }
+
+    /* ── أزرار العلامة التجارية وحالات التفاعل (Default / Hover / Active / Disabled) ── */
+    .btn-indigo,
+    .btn-admin,
+    .btn-primary,
+    .btn-success,
+    .btn-student,
+    .btn-print-action,
+    .btn-excel-action,
+    .btn-secondary {
+        border-radius: 8px !important;
+        transition: background-color var(--motion-micro), border-color var(--motion-micro), transform var(--motion-micro), box-shadow var(--motion-micro) !important;
+    }
+
+    .btn-indigo:active,
+    .btn-admin:active,
+    .btn-primary:active,
+    .btn-success:active,
+    .btn-student:active {
+        transform: translateY(0) scale(0.99);
+    }
+
+    button:disabled,
+    .btn-disabled {
+        opacity: 0.55 !important;
+        cursor: not-allowed !important;
+        pointer-events: none !important;
+        box-shadow: none !important;
+    }
+
+    .btn-indigo,
+    .btn-admin {
+        background-color: #1769D2 !important;
+        color: #FFFFFF !important;
+    }
+    .btn-indigo:hover,
+    .btn-admin:hover {
+        background-color: #102A56 !important;
+        box-shadow: 0 4px 12px -2px rgba(23, 105, 210, 0.3) !important;
+    }
+
+    [data-theme="dark"] .btn-indigo,
+    [data-theme="dark"] .btn-admin {
+        background-color: #1769D2 !important;
+        color: #FFFFFF !important;
+        font-weight: 700 !important;
+    }
+    [data-theme="dark"] .btn-indigo:hover,
+    [data-theme="dark"] .btn-admin:hover {
+        background-color: #318BFA !important;
+        color: #FFFFFF !important;
+    }
+
+    .btn-success,
+    .btn-primary,
+    .btn-student {
+        background-color: #102A56 !important;
+        color: #FFFFFF !important;
+    }
+    .btn-success:hover,
+    .btn-primary:hover,
+    .btn-student:hover {
+        background-color: #1769D2 !important;
+    }
+    [data-theme="dark"] .btn-success,
+    [data-theme="dark"] .btn-primary,
+    [data-theme="dark"] .btn-student {
+        background-color: #1769D2 !important;
+        color: #FFFFFF !important;
+    }
+    [data-theme="dark"] .btn-success:hover,
+    [data-theme="dark"] .btn-primary:hover,
+    [data-theme="dark"] .btn-student:hover {
+        background-color: #318BFA !important;
+        color: #FFFFFF !important;
+    }
+
+    .btn-qr-scan-hero {
+        background: #EAF3FF !important;
+        color: #102A56 !important;
+        border: 1.5px solid #B6D3FA !important;
+        box-shadow: none !important;
+        border-radius: 8px !important;
+    }
+    .btn-qr-scan-hero:hover {
+        background: #DCEBFF !important;
+        border-color: #1769D2 !important;
+        color: #102A56 !important;
+        filter: none !important;
+    }
+    [data-theme="dark"] .btn-qr-scan-hero {
+        background: #1C2B43 !important;
+        color: #F1F5FC !important;
+        border: 1.5px solid rgba(74, 154, 255, 0.35) !important;
+    }
+    [data-theme="dark"] .btn-qr-scan-hero:hover {
+        background: rgba(74, 154, 255, 0.16) !important;
+        border-color: #4A9AFF !important;
+        color: #FFFFFF !important;
+    }
+
+    /* ── ضمان تباين النصوص والعناوين في الوضعين ── */
+    label,
+    .section h2,
+    .section h3,
+    .modal-card h2,
+    .modal-card h3,
+    .enterprise-nav-brand {
+        color: var(--text-title) !important;
+    }
+
+    table tbody td {
+        color: var(--text-body);
+    }
+
+    .enterprise-nav-link {
+        color: var(--text-body) !important;
+    }
+    .enterprise-nav-link:hover {
+        background: var(--bg-secondary) !important;
+        color: var(--text-title) !important;
+    }
+
+    /* ── حقول الإدخال ── */
+    input:not([type="checkbox"]):not([type="radio"]),
+    select,
+    textarea {
+        border-radius: 8px !important;
+        border-color: var(--input-border) !important;
+        transition: border-color var(--motion-micro), box-shadow var(--motion-micro), background-color var(--motion-micro) !important;
+    }
+
+    input:not([type="checkbox"]):not([type="radio"]):focus,
+    select:focus,
+    textarea:focus {
+        border-color: #1769D2 !important;
+        box-shadow: 0 0 0 3px rgba(23, 105, 210, 0.14) !important;
+    }
+
+    [data-theme="dark"] input:not([type="checkbox"]):not([type="radio"]):focus,
+    [data-theme="dark"] select:focus,
+    [data-theme="dark"] textarea:focus {
+        border-color: #4A9AFF !important;
+        box-shadow: 0 0 0 3px rgba(74, 154, 255, 0.18) !important;
+    }
+
+    /* ── شارات الحالة والـ Skeleton والحالات الفارغة والترقيم ── */
+    .sc-badge {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        padding: 4px 10px;
+        border-radius: 6px;
+        font-size: 12px;
+        font-weight: 700;
+        line-height: 1.3;
+    }
+    .sc-badge-approved { background: #ECFDF5; color: #047857; border: 1px solid #A7F3D0; }
+    .sc-badge-pending  { background: #FFFBEB; color: #B45309; border: 1px solid #FDE68A; }
+    .sc-badge-rejected { background: #FEF2F2; color: #B91C1C; border: 1px solid #FECACA; }
+    [data-theme="dark"] .sc-badge-approved { background: rgba(16, 185, 129, 0.14); color: #34D399; border-color: rgba(52, 211, 153, 0.25); }
+    [data-theme="dark"] .sc-badge-pending  { background: rgba(245, 158, 11, 0.14); color: #FBBF24; border-color: rgba(251, 191, 36, 0.25); }
+    [data-theme="dark"] .sc-badge-rejected { background: rgba(239, 68, 68, 0.14); color: #F87171; border-color: rgba(248, 113, 113, 0.25); }
+
+    @keyframes scShimmer {
+        0% { background-position: 200% 0; }
+        100% { background-position: -200% 0; }
+    }
+    .sc-skeleton {
+        background: linear-gradient(90deg, var(--bg-secondary) 25%, var(--border-color) 50%, var(--bg-secondary) 75%);
+        background-size: 200% 100%;
+        animation: scShimmer 1.4s ease-in-out infinite;
+        border-radius: 8px;
+    }
+
+    .sc-empty-state {
+        text-align: center;
+        padding: 40px 20px;
+        border: 1px dashed var(--border-color);
+        border-radius: 12px;
+        color: var(--text-muted);
+    }
+
+    /* ── شريط التنقل العلوي الذكي ── */
+    .enterprise-top-nav {
+        position: sticky;
+        top: 10px;
+        z-index: 900;
+        background: var(--card-bg) !important;
+        border: 1px solid var(--card-border) !important;
+        border-radius: 14px !important;
+        box-shadow: var(--card-shadow) !important;
+        transition: box-shadow var(--motion-ui), border-color var(--motion-ui), background-color var(--motion-ui) !important;
+    }
+
+    .enterprise-top-nav.is-scrolled {
+        box-shadow: 0 10px 30px -10px rgba(16, 42, 86, 0.18) !important;
+        border-color: rgba(23, 105, 210, 0.35) !important;
+    }
+
+    .enterprise-nav-link.active {
+        background: #1769D2 !important;
+        color: #FFFFFF !important;
+        border-color: #1769D2 !important;
+    }
+    [data-theme="dark"] .enterprise-nav-link.active {
+        background: #318BFA !important;
+        color: #FFFFFF !important;
+        border-color: #318BFA !important;
+    }
+
+    /* ── تصميم الصفحة الرئيسية (12-Column Editorial SaaS Hero) ── */
+    .sc-hero-shell {
+        max-width: 1200px;
+        width: 100%;
+        margin: 12px auto 36px;
+        background: var(--card-bg);
+        border: 1px solid var(--card-border);
+        border-radius: 20px;
+        box-shadow: var(--card-shadow);
+        overflow: hidden;
+        position: relative;
+        animation: scFadeUp var(--motion-reveal) both;
+    }
+
+    .sc-hero-topbar {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        flex-wrap: wrap;
+        gap: 12px;
+        padding: 16px 28px;
+        border-bottom: 1px solid var(--border-color);
+        background: var(--bg-secondary);
+    }
+
+    .sc-brand-lockup {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+    }
+
+    .sc-brand-lockup img {
+        width: 46px;
+        height: 46px;
+        object-fit: contain;
+        border-radius: 10px;
+    }
+
+    .sc-brand-lockup strong {
+        display: block;
+        font-size: 16px;
+        font-weight: 800;
+        color: var(--text-title);
+        line-height: 1.2;
+    }
+
+    .sc-brand-lockup span {
+        font-size: 12px;
+        font-weight: 600;
+        color: var(--text-muted);
+    }
+
+    .sc-hero-topbar-actions {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        flex-wrap: wrap;
+    }
+
+    .sc-topbar-link {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        padding: 8px 14px;
+        border-radius: 8px;
+        font-size: 13px;
+        font-weight: 700;
+        text-decoration: none;
+        color: var(--text-title);
+        background: var(--card-bg);
+        border: 1px solid var(--border-color);
+        transition: border-color var(--motion-micro), color var(--motion-micro), background-color var(--motion-micro);
+    }
+
+    .sc-topbar-link:hover {
+        border-color: #1769D2;
+        color: #1769D2;
+    }
+
+    [data-theme="dark"] .sc-topbar-link:hover {
+        border-color: #318BFA;
+        color: #318BFA;
+    }
+
+    .sc-hero-grid {
+        display: grid;
+        grid-template-columns: repeat(12, 1fr);
+        gap: 28px;
+        padding: 36px 32px;
+        align-items: center;
+        position: relative;
+    }
+
+    .sc-hero-copy {
+        grid-column: span 5;
+        text-align: right;
+    }
+
+    .sc-eyebrow-pill {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        padding: 6px 14px;
+        border-radius: 999px;
+        background: var(--light-blue);
+        color: #1769D2;
+        font-size: 12.5px;
+        font-weight: 700;
+        margin-bottom: 16px;
+    }
+
+    [data-theme="dark"] .sc-eyebrow-pill {
+        background: rgba(49, 139, 250, 0.16);
+        color: #318BFA;
+    }
+
+    .sc-hero-copy h1 {
+        margin: 0 0 14px;
+        font-size: clamp(24px, 3vw, 34px);
+        font-weight: 800;
+        line-height: 1.3;
+        color: var(--text-title);
+    }
+
+    .sc-hero-copy p {
+        margin: 0 0 22px;
+        font-size: 15px;
+        color: var(--text-muted);
+        line-height: 1.7;
+    }
+
+    .sc-hero-highlights {
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+    }
+
+    .sc-highlight-row {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        font-size: 13.5px;
+        font-weight: 600;
+        color: var(--text-body);
+    }
+
+    .sc-highlight-row i {
+        width: 26px;
+        height: 26px;
+        border-radius: 8px;
+        background: var(--light-blue);
+        color: #1769D2;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 12px;
+        flex-shrink: 0;
+    }
+
+    [data-theme="dark"] .sc-highlight-row i {
+        background: rgba(49, 139, 250, 0.15);
+        color: #318BFA;
+    }
+
+    .sc-hero-portals {
+        grid-column: span 7;
+        display: grid;
+        grid-template-columns: repeat(2, 1fr);
+        gap: 18px;
+    }
+
+    .sc-portal-card {
+        background: var(--bg-secondary);
+        border: 1px solid var(--border-color);
+        border-radius: 16px;
+        padding: 26px 22px;
+        display: flex;
+        flex-direction: column;
+        text-align: right;
+        transition: border-color var(--motion-ui), transform var(--motion-ui), box-shadow var(--motion-ui);
+    }
+
+    .sc-portal-card:hover {
+        transform: translateY(-3px);
+        border-color: #1769D2;
+        box-shadow: 0 12px 28px -10px rgba(23, 105, 210, 0.2);
+    }
+
+    .sc-portal-icon {
+        width: 48px;
+        height: 48px;
+        border-radius: 12px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 20px;
+        margin-bottom: 16px;
+    }
+
+    .sc-portal-card.is-student .sc-portal-icon {
+        background: var(--light-blue);
+        color: #1769D2;
+    }
+    [data-theme="dark"] .sc-portal-card.is-student .sc-portal-icon {
+        background: rgba(49, 139, 250, 0.16);
+        color: #318BFA;
+    }
+
+    .sc-portal-card.is-admin .sc-portal-icon {
+        background: #102A56;
+        color: #FFFFFF;
+    }
+    [data-theme="dark"] .sc-portal-card.is-admin .sc-portal-icon {
+        background: #1769D2;
+        color: #FFFFFF;
+    }
+
+    .sc-portal-card h3 {
+        margin: 0 0 8px;
+        font-size: 18px;
+        font-weight: 800;
+        color: var(--text-title);
+    }
+
+    .sc-portal-card p {
+        margin: 0 0 20px;
+        font-size: 13.5px;
+        color: var(--text-muted);
+        line-height: 1.6;
+        flex: 1;
+    }
+
+    /* ── حركات الظهور والتفاعل المدروسة ── */
+    @keyframes scFadeUp {
+        from { opacity: 0; transform: translateY(14px); }
+        to   { opacity: 1; transform: translateY(0); }
+    }
+
+    .sc-reveal {
+        opacity: 0;
+        transform: translateY(14px);
+        transition: opacity var(--motion-reveal), transform var(--motion-reveal);
+    }
+
+    .sc-reveal.is-visible {
+        opacity: 1;
+        transform: translateY(0);
+    }
+
+    @media (max-width: 960px) {
+        .sc-hero-grid {
+            grid-template-columns: 1fr;
+            padding: 24px 20px;
+        }
+        .sc-hero-copy,
+        .sc-hero-portals {
+            grid-column: span 1;
+        }
+    }
+
+    @media (max-width: 600px) {
+        .sc-hero-topbar {
+            padding: 14px 16px;
+        }
+        .sc-hero-portals {
+            grid-template-columns: 1fr;
+        }
+        .sc-hero-grid {
+            padding: 20px 14px;
+            gap: 20px;
+        }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+        *, *::before, *::after {
+            animation-duration: 0.01ms !important;
+            transition-duration: 0.01ms !important;
         }
     }
 }

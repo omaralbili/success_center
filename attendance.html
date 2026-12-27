@@ -223,7 +223,7 @@
     <!-- ── شريط الرأس ─────────────────────────────── -->
     <div class="header-bar">
         <div class="brand-wrapper">
-            <img src="logo.png" alt="Success Center" class="header-logo">
+            <img src="logo.png" alt="Success Center" class="header-logo" loading="lazy" decoding="async">
             <div class="brand-text">
                 <h1>تسجيل الحضور والغياب</h1>
                 <p>متابعة حضور وغياب الطلاب لكل مدرس على مدار الشهر</p>
@@ -492,7 +492,7 @@
             <div id="statsTableWrap" style="display:none;">
                 <div style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:10px; margin:16px 0 10px;">
                     <h3 style="margin:0;font-size:15px;">تفاصيل كل طالب على مدار الشهر</h3>
-                    <button type="button" onclick="printMonthlyTeacherAttendancePDF()" style="width:auto; margin:0; padding:9px 18px; min-height:40px; font-size:13.5px; background:linear-gradient(135deg,#0284c7,#0369a1);">
+                    <button type="button" onclick="printMonthlyTeacherAttendancePDF()" class="btn-indigo" style="width:auto; margin:0; padding:9px 18px; min-height:40px; font-size:13.5px;">
                         <i class="fa-solid fa-file-pdf"></i> طباعة / حفظ PDF للمدرس
                     </button>
                 </div>
@@ -555,7 +555,7 @@
                         <strong id="tabQrTimerText" style="color:#10b981; font-size:15px;">25 ثانية</strong>
                     </div>
                     <div style="width:100%; height:8px; background:var(--border-color); border-radius:99px; overflow:hidden;">
-                        <div id="tabQrTimerBar" style="height:100%; width:100%; background:linear-gradient(90deg, #10b981, #6366f1); border-radius:99px; transition:width 1s linear;"></div>
+                        <div id="tabQrTimerBar" style="height:100%; width:100%; background:#1d4ed8; border-radius:99px; transition:width 1s linear;"></div>
                     </div>
                 </div>
             </div>
@@ -588,7 +588,7 @@
 </footer>
 
 <!-- مكتبة توليد الـ QR بدون إنترنت / CDN -->
-<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js" defer></script>
 
 <script src="attendance.js"></script>
     <script src="nav-shell.js?v=20261212"></script>

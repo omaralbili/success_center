@@ -34,16 +34,54 @@
             margin: 0 auto;
         }
 
+        body.qr-kiosk-locked {
+            position: fixed;
+            inset: 0;
+            width: 100%;
+            height: 100dvh;
+            overflow-y: auto;
+            -webkit-overflow-scrolling: touch;
+            overscroll-behavior: contain;
+            z-index: 9999;
+            -webkit-user-select: none;
+            user-select: none;
+            -webkit-touch-callout: none;
+        }
+
+        body.qr-kiosk-locked input,
+        body.qr-kiosk-locked select,
+        body.qr-kiosk-locked textarea {
+            -webkit-user-select: text;
+            user-select: text;
+        }
+
+        .kiosk-security-bar {
+            display: none;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+            background: rgba(29, 78, 216, 0.08);
+            border: 1px solid rgba(29, 78, 216, 0.25);
+            border-radius: 10px;
+            padding: 8px 12px;
+            margin-bottom: 14px;
+            font-size: 12px;
+            font-weight: 700;
+            color: #1d4ed8;
+        }
+
+        body.qr-kiosk-locked .kiosk-security-bar {
+            display: flex;
+        }
+
         .student-att-card {
             background: var(--card-bg);
-            backdrop-filter: blur(20px);
-            -webkit-backdrop-filter: blur(20px);
             border: 1px solid var(--card-border);
-            border-radius: clamp(16px, 3.5vw, 24px);
-            padding: clamp(20px, 4vw, 32px);
+            border-radius: 14px;
+            padding: clamp(18px, 4vw, 28px);
             box-shadow: var(--card-shadow);
             position: relative;
-            overflow: hidden;
+            overflow: visible;
         }
 
         .student-att-header {
@@ -233,7 +271,7 @@
                 يرجى مسح الرمز الجديد المتجدد الآن على الشاشة.
             </p>
             <a href="index.html" style="text-decoration: none;">
-                <button type="button" class="btn-confirm-att" style="background: linear-gradient(135deg, #6366f1 0%, #4f46e5 100%);">
+                <button type="button" class="btn-confirm-att" style="background: #1d4ed8;">
                     <i class="fa-solid fa-camera"></i>
                     <span>فتح الكاميرا والمسح مرة أخرى</span>
                 </button>
@@ -242,6 +280,10 @@
 
         <!-- ── حالة 2: نموذج تسجيل الحضور ── -->
         <div id="viewForm" class="student-att-card" style="display: none;">
+            <div class="kiosk-security-bar">
+                <span><i class="fa-solid fa-lock"></i> وضع الحماية الكامل مفعّل (الرابط مخفي لمنع المشاركة)</span>
+                <button type="button" id="btnTriggerNativeFs" onclick="enterSecureFullscreen(true)" style="margin:0;padding:4px 10px;font-size:11.5px;border-radius:6px;border:1px solid #1d4ed8;background:#1d4ed8;color:#fff;font-weight:700;cursor:pointer;width:auto;min-height:auto;">ملء الشاشة</button>
+            </div>
             <div class="student-att-header">
                 <img src="logo.png" alt="Success Center" class="student-att-logo">
                 <h1>تسجيل حضور وغياب الطالب</h1>
@@ -343,7 +385,7 @@
                         <span>الرئيسية</span>
                     </button>
                 </a>
-                <button type="button" class="btn-confirm-att" onclick="location.reload()" style="flex: 1; margin: 0; padding: 12px; background: linear-gradient(135deg, #6366f1 0%, #4f46e5 100%);">
+                <button type="button" class="btn-confirm-att" onclick="location.reload()" style="flex: 1; margin: 0; padding: 12px; background: #1d4ed8;">
                     <i class="fa-solid fa-user-plus"></i>
                     <span>طالب آخر</span>
                 </button>
@@ -382,18 +424,22 @@
         let _countdownInterval = null;
         let _fullscreenActivated = false;
 
-        // تفعيل وضع ملء الشاشة لمنع نسخ الرابط أو التبديل أثناء تسجيل الحضور
-        function enterSecureFullscreen() {
-            if (_fullscreenActivated) return;
+        // تفعيل وضع ملء الشاشة الآمن (يدعم أندرويد والكمبيوتر + وضع Kiosk متوافق 100% مع الآيفون iOS)
+        function enterSecureFullscreen(fromUserGesture = false) {
             try {
+                document.body.classList.add("qr-kiosk-locked");
+                if (!fromUserGesture) return;
+
                 const docEl = document.documentElement;
                 const reqFs = docEl.requestFullscreen || docEl.webkitRequestFullscreen || docEl.msRequestFullscreen;
                 if (reqFs && !document.fullscreenElement && !document.webkitFullscreenElement) {
                     const p = reqFs.call(docEl);
                     if (p && typeof p.then === 'function') {
-                        p.then(() => { _fullscreenActivated = true; }).catch(() => {});
-                    } else {
-                        _fullscreenActivated = true;
+                        p.then(() => {
+                            _fullscreenActivated = true;
+                            const fsBtn = document.getElementById("btnTriggerNativeFs");
+                            if (fsBtn) fsBtn.style.display = "none";
+                        }).catch(() => {});
                     }
                 }
             } catch (_) {}
@@ -401,9 +447,11 @@
 
         function exitSecureFullscreen() {
             try {
+                document.body.classList.remove("qr-kiosk-locked");
                 const exitFs = document.exitFullscreen || document.webkitExitFullscreen || document.msExitFullscreen;
                 if (exitFs && (document.fullscreenElement || document.webkitFullscreenElement)) {
-                    exitFs.call(document).catch(() => {});
+                    const p = exitFs.call(document);
+                    if (p && typeof p.catch === 'function') p.catch(() => {});
                 }
             } catch (_) {}
         }
@@ -550,20 +598,47 @@
             }
         }
 
+        function normalizeArabicAtt(text) {
+            if (!text) return "";
+            return text.toString().trim().toLowerCase()
+                .replace(/[\u064B-\u065F\u0640]/g, '')
+                .replace(/\bعبد\s+([\u0621-\u064A])/g, 'عبد$1')
+                .replace(/\b(أبو|ابو|أبي|ابي|أبا|ابا)\s+([\u0621-\u064A])/g, '$1$2')
+                .replace(/\bابن\s+/g, 'بن ')
+                .replace(/[إأآٱ]/g, 'ا')
+                .replace(/ة\b/g, 'ه')
+                .replace(/[ىي]/g, 'ى')
+                .replace(/\s+/g, ' ').trim();
+        }
+
         // ── جلب قاعدة بيانات الطلاب للإكمال التلقائي ──
         async function loadStudentsDb() {
             try {
                 const cached = localStorage.getItem('center_students_db_cache');
-                if (cached) allStudentsList = JSON.parse(cached);
+                if (cached) {
+                    const parsed = JSON.parse(cached);
+                    if (Array.isArray(parsed)) {
+                        allStudentsList = parsed.map((item, idx) => ({
+                            id: item.id || idx,
+                            studentName: (item.studentName || item.name || '').trim(),
+                            normName: normalizeArabicAtt(item.studentName || item.name || ''),
+                            teacherName: (item.teacherName || item.teacher || '').trim(),
+                            category: (item.category || '').trim(),
+                            grade: (item.grade || '').trim()
+                        })).filter(s => s.studentName);
+                    }
+                }
             } catch (_) {}
 
             try {
-                const res = await fetch(STUDENTS_DB_URL);
+                const fetchUrl = STUDENTS_DB_URL.includes('?') ? `${STUDENTS_DB_URL}&t=${Date.now()}` : `${STUDENTS_DB_URL}?t=${Date.now()}`;
+                const res = await fetch(fetchUrl, { redirect: 'follow' });
                 const data = await res.json();
                 if (Array.isArray(data) && data.length > 0) {
                     allStudentsList = data.map((item, idx) => ({
                         id: item.id || idx,
                         studentName: (item.studentName || item.name || '').trim(),
+                        normName: normalizeArabicAtt(item.studentName || item.name || ''),
                         teacherName: (item.teacherName || item.teacher || '').trim(),
                         category: (item.category || '').trim(),
                         grade: (item.grade || '').trim()
@@ -590,17 +665,19 @@
             const dropdown = document.getElementById("attStudentDropdown");
             if (!input || !dropdown) return;
 
-            input.addEventListener("input", function() {
-                const q = this.value.trim().toLowerCase();
-                if (!q) {
+            function renderSuggestions() {
+                const rawQ = input.value.trim();
+                const normQ = normalizeArabicAtt(rawQ);
+                if (!normQ) {
                     dropdown.style.display = "none";
                     dropdown.innerHTML = "";
                     return;
                 }
 
-                const matches = allStudentsList.filter(s => 
-                    s.studentName.toLowerCase().includes(q)
-                ).slice(0, 8);
+                const matches = allStudentsList.filter(s => {
+                    const n = s.normName || normalizeArabicAtt(s.studentName);
+                    return n.includes(normQ);
+                }).slice(0, 10);
 
                 if (matches.length === 0) {
                     dropdown.style.display = "none";
@@ -609,7 +686,7 @@
                 }
 
                 dropdown.innerHTML = matches.map((s, idx) => `
-                    <div class="autocomplete-item" data-idx="${idx}">
+                    <div class="autocomplete-item" data-idx="${idx}" style="cursor:pointer;">
                         <div class="autocomplete-item-info">
                             <strong><i class="fa-solid fa-user-check" style="color:#10b981; margin-left:6px;"></i>${s.studentName}</strong>
                             <span><i class="fa-solid fa-chalkboard-user"></i> أ/ ${s.teacherName || 'غير محدد'} • ${s.category || ''} (${s.grade || ''})</span>
@@ -620,7 +697,8 @@
                 dropdown.style.display = "block";
 
                 dropdown.querySelectorAll(".autocomplete-item").forEach(item => {
-                    item.addEventListener("click", function() {
+                    const selectHandler = function(ev) {
+                        ev.preventDefault();
                         const sel = matches[parseInt(this.getAttribute("data-idx"), 10)];
                         if (!sel) return;
 
@@ -643,9 +721,14 @@
                                 document.getElementById("attGradeSelect").value = sel.grade;
                             }
                         }
-                    });
+                    };
+                    item.addEventListener("pointerdown", selectHandler);
+                    item.addEventListener("click", selectHandler);
                 });
-            });
+            }
+
+            input.addEventListener("input", renderSuggestions);
+            input.addEventListener("focus", renderSuggestions);
 
             document.addEventListener("click", function(e) {
                 if (!input.contains(e.target) && !dropdown.contains(e.target)) {
@@ -743,8 +826,8 @@
             // تفعيل ملء الشاشة عند أول لمسة أو تفاعل من الطالب داخل النموذج (المطلوب في متصفحات الهواتف)
             const formEl = document.getElementById("studentAttForm");
             if (formEl) {
-                ['focusin', 'touchstart', 'click'].forEach(evt => {
-                    formEl.addEventListener(evt, enterSecureFullscreen, { passive: true });
+                ['touchend', 'click'].forEach(evt => {
+                    formEl.addEventListener(evt, () => enterSecureFullscreen(true), { passive: true });
                 });
             }
 

@@ -428,24 +428,75 @@ function togglePasswordVisibility() {
     }
 }
 
-function handleAdminLogin(event) {
+const ADMIN_LOCKOUT_KEY = "center_admin_login_guard";
+const _AUTH_HASHES = {
+    master: "f56edbc2f0abda4516890c500e22d9cf5759a6d3d8f429699d456cb2b764accb",
+    secretary: "6fb568d34923ff6aed85b2b11d55b5e8afafc927787d301279b401bf7a10498f"
+};
+
+function hasInjectionPayload(str) {
+    if (!str || typeof str !== 'string') return false;
+    if (str.length > 48) return true;
+    const dangerous = /([<>'"`;\\\0]|--|\/\*|\*\/|<script|javascript:|on\w+\s*=|eval\s*\(|alert\s*\(|document\.|window\.)/i;
+    return dangerous.test(str);
+}
+
+async function sha256Hex(text) {
+    const data = new TextEncoder().encode(text);
+    const buf = await crypto.subtle.digest('SHA-256', data);
+    return Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2, '0')).join('');
+}
+
+function getAdminLoginGuard() {
+    try {
+        const raw = localStorage.getItem(ADMIN_LOCKOUT_KEY);
+        if (raw) return JSON.parse(raw);
+    } catch (_) {}
+    return { fails: 0, lockedUntil: 0 };
+}
+
+function saveAdminLoginGuard(state) {
+    try { localStorage.setItem(ADMIN_LOCKOUT_KEY, JSON.stringify(state)); } catch (_) {}
+}
+
+async function handleAdminLogin(event) {
     if (event) event.preventDefault();
-    
+
+    const guard = getAdminLoginGuard();
+    if (guard.lockedUntil && Date.now() < guard.lockedUntil) {
+        const secs = Math.ceil((guard.lockedUntil - Date.now()) / 1000);
+        showToast(`⛔ تم قفل الدخول مؤقتاً لكثرة المحاولات الخاطئة. انتظر ${secs} ثانية.`, "danger");
+        return;
+    }
+
     const userInput = document.getElementById('adminUsername');
     const pwdInput = document.getElementById('adminPassword');
     const username = userInput ? userInput.value.trim() : '';
     const password = pwdInput ? pwdInput.value.trim() : '';
 
-    // التحقق من بيانات الدخول الثابتة
+    if (hasInjectionPayload(username) || hasInjectionPayload(password) || !/^[a-zA-Z0-9_.\-]{2,32}$/.test(username)) {
+        if (userInput) userInput.value = '';
+        if (pwdInput) pwdInput.value = '';
+        showToast("⚠️ محاولة إدخال غير صالحة أو رموز محظورة! تم رفض الطلب.", "danger");
+        return;
+    }
+
     const uname = username.toLowerCase();
     let tier = null;
-    if (uname === 'master' && password === 'Master@410') {
-        tier = 'master';
-    } else if (uname === 'student' && password === 'Student@410') {
-        tier = 'secretary';
+    try {
+        const pwdHash = await sha256Hex(password);
+        if (uname === 'master' && pwdHash === _AUTH_HASHES.master) {
+            tier = 'master';
+        } else if (uname === 'student' && pwdHash === _AUTH_HASHES.secretary) {
+            tier = 'secretary';
+        }
+    } catch (_) {
+        showToast("⚠️ المتصفح لا يدعم التشفير الآمن المطلوب لتسجيل الدخول.", "danger");
+        return;
     }
 
     if (tier) {
+        saveAdminLoginGuard({ fails: 0, lockedUntil: 0 });
         const remember14El = document.getElementById('rememberAdmin14Days');
         const remember14 = remember14El ? remember14El.checked : false;
         const durationMs = remember14 ? (14 * 24 * 60 * 60 * 1000) : (12 * 60 * 60 * 1000);
@@ -463,13 +514,19 @@ function handleAdminLogin(event) {
         const roleTitle = tier === 'master' ? 'الإدارة العليا (Master)' : 'السكرتارية';
         showToast(remember14 ? `تم تسجيل الدخول بنجاح كـ ${roleTitle}! سيتم تذكرك لمدة 14 يوم.` : `تم تسجيل الدخول بنجاح! مرحباً بـ ${roleTitle}.`, "success");
     } else {
+        const nextFails = (guard.fails || 0) + 1;
+        const lockedUntil = nextFails >= 5 ? (Date.now() + 60000) : 0;
+        saveAdminLoginGuard({ fails: lockedUntil ? 0 : nextFails, lockedUntil });
+
         const modalCard = document.getElementById('adminModalCard');
         if (modalCard) {
             modalCard.classList.remove('shake');
             void modalCard.offsetWidth; // إعادة تشغيل الأنيميشن
             modalCard.classList.add('shake');
         }
-        showToast("خطأ: اسم المستخدم أو كلمة المرور غير صحيحة!", "danger");
+        showToast(lockedUntil
+            ? "⛔ تم تجاوز 5 محاولات خاطئة! تم حظر الدخول لمدة 60 ثانية."
+            : `خطأ: اسم المستخدم أو كلمة المرور غير صحيحة! (المتبقي ${5 - nextFails} محاولات)`, "danger");
         if (pwdInput) {
             pwdInput.value = '';
             pwdInput.focus();
@@ -536,7 +593,11 @@ function enterDashboard(role, adminTier = null) {
     }
     initStudentAutocomplete();
     setDefaultDateTime();
+    if (role === 'admin' && effectiveTier === 'master') {
+        initMasterTeachersPortalSection();
+    }
     if (typeof window.renderEnterpriseTopNav === 'function') window.renderEnterpriseTopNav();
+    if (typeof window.refreshFinancialPrivacyUI === 'function') window.refreshFinancialPrivacyUI();
 }
 
 function logout() {
@@ -545,6 +606,7 @@ function logout() {
     localStorage.removeItem('center_admin_session');
     if (typeof window.renderEnterpriseTopNav === 'function') window.renderEnterpriseTopNav();
     showWelcomeScreen();
+    if (typeof window.refreshFinancialPrivacyUI === 'function') window.refreshFinancialPrivacyUI();
     showToast("تم تسجيل الخروج بنجاح والعودة للرئيسية.", "info");
 }
 
@@ -617,7 +679,8 @@ function populateTeacherSelects(list) {
     const selects = [
         document.getElementById("teacherSelect"),
         document.getElementById("clearTeacherSelect"),
-        document.getElementById("deleteTeacherSelect")
+        document.getElementById("deleteTeacherSelect"),
+        document.getElementById("portalTeacherSelect")
     ];
     selects.forEach(s => {
         if (s) {
@@ -2168,6 +2231,21 @@ function playBeepSound() {
     } catch (_) {}
 }
 
+let _qrLibPromise = null;
+function ensureHtml5QrcodeLoaded() {
+    if (typeof Html5Qrcode !== "undefined") return Promise.resolve(true);
+    if (_qrLibPromise) return _qrLibPromise;
+    _qrLibPromise = new Promise((resolve) => {
+        const s = document.createElement("script");
+        s.src = "https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js";
+        s.async = true;
+        s.onload = () => resolve(typeof Html5Qrcode !== "undefined");
+        s.onerror = () => { _qrLibPromise = null; resolve(false); };
+        document.head.appendChild(s);
+    });
+    return _qrLibPromise;
+}
+
 async function openStudentQrScannerModal() {
     const modal = document.getElementById("studentQrScannerModal");
     if (!modal) return;
@@ -2176,11 +2254,12 @@ async function openStudentQrScannerModal() {
     const loading = document.getElementById("qrCameraLoading");
     const status = document.getElementById("qrScannerStatus");
     if (loading) loading.style.display = "flex";
-    if (status) status.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> <span>جاري تشغيل الكاميرا...</span>';
+    if (status) status.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> <span>جاري تجهيز وتشغيل الكاميرا...</span>';
 
+    await ensureHtml5QrcodeLoaded();
     setTimeout(() => {
         startStudentQrCamera();
-    }, 250);
+    }, 150);
 }
 
 function closeStudentQrScannerModal() {
@@ -2340,3 +2419,200 @@ document.addEventListener("DOMContentLoaded", function() {
     const savedTheme = localStorage.getItem('theme') || (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
     applyTheme(savedTheme);
 });
+
+/* ===================================================
+   إدارة حسابات المعلمين ومنصة أولياء الأمور (Master Admin)
+   =================================================== */
+const TEACHERS_PORTAL_URL_KEY = "center_teachers_portal_url";
+const DEFAULT_TEACHERS_PORTAL_URL = "https://script.google.com/macros/s/AKfycbxK1cxFZPPVveYQLUqNSoELW-utx3gIYJYXaB2DLz2yvvpglpEyWUiDcCu25Ulxiv6GIw/exec";
+
+function getSavedTeachersPortalUrl() {
+    return (localStorage.getItem(TEACHERS_PORTAL_URL_KEY) || DEFAULT_TEACHERS_PORTAL_URL || "").trim();
+}
+
+function initMasterTeachersPortalSection() {
+    const inp = document.getElementById("teachersPortalScriptUrlInput");
+    const saved = getSavedTeachersPortalUrl();
+    if (inp && saved) inp.value = saved;
+    if (saved) loadTeacherPortalAccounts();
+}
+
+function saveTeachersPortalUrl() {
+    const inp = document.getElementById("teachersPortalScriptUrlInput");
+    const val = inp ? inp.value.trim() : "";
+    if (!val || !val.startsWith("http")) {
+        showToast("يرجى إدخال رابط Google Apps Script صحيح!", "warning");
+        return;
+    }
+    localStorage.setItem(TEACHERS_PORTAL_URL_KEY, val);
+    showToast("تم حفظ رابط منصة المعلمين بنجاح!", "success");
+    loadTeacherPortalAccounts();
+}
+
+function copyParentPortalLink() {
+    const url = new URL("parent-portal.html", window.location.href).href;
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(url).then(() => {
+            showToast("تم نسخ رابط بوابة ولي الأمر! يمكنك إرساله لأولياء الأمور الآن.", "success");
+        }).catch(() => showToast(`رابط ولي الأمر: ${url}`, "info"));
+    } else {
+        showToast(`رابط ولي الأمر: ${url}`, "info");
+    }
+}
+
+const PORTAL_ACCOUNTS_CACHE_KEY = "center_portal_accounts_cache";
+let _portalAccountsList = [];
+
+function renderTeacherPortalAccountsList(list) {
+    const box = document.getElementById("portalAccountsListBox");
+    if (!box) return;
+    if (!Array.isArray(list) || list.length === 0) {
+        box.innerHTML = `<div style="font-size:13px;color:var(--text-muted);padding:10px;">لا توجد حسابات معلمين مسجلة بعد.</div>`;
+        return;
+    }
+    box.innerHTML = `
+        <div style="font-size:13px;font-weight:800;margin-bottom:8px;color:var(--text-heading);">حسابات المعلمين المسجلة (${list.length}):</div>
+        <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,260px),1fr));gap:10px;">
+            ${list.map(acc => `
+                <div style="padding:10px 12px;border-radius:10px;border:1px solid var(--border-color);background:var(--bg-secondary);display:flex;justify-content:space-between;align-items:center;gap:8px;">
+                    <div style="min-width:0;">
+                        <div style="font-weight:800;font-size:13.5px;">أ/ ${acc.teacherName}</div>
+                        <div style="font-size:12px;color:var(--text-muted);" dir="ltr">${acc.username} • ${acc.password}</div>
+                    </div>
+                    <button type="button" onclick="deleteTeacherPortalAccount('${acc.accountId}', '${(acc.teacherName || '').replace(/'/g, "\\'")}')" class="btn-danger" style="margin:0;padding:6px 10px;font-size:12px;width:auto;min-height:auto;flex-shrink:0;" title="حذف حساب المعلم">
+                        <i class="fa-solid fa-trash"></i> حذف
+                    </button>
+                </div>
+            `).join("")}
+        </div>
+    `;
+}
+
+async function createTeacherPortalAccount() {
+    const portalUrl = getSavedTeachersPortalUrl();
+    if (!portalUrl) {
+        showToast("يرجى حفظ رابط Google Apps Script لمنصة المعلمين أولاً.", "warning");
+        return;
+    }
+    const teacherName = (document.getElementById("portalTeacherSelect")?.value || "").trim();
+    const username = (document.getElementById("portalTeacherUsername")?.value || "").trim();
+    const password = (document.getElementById("portalTeacherPassword")?.value || "").trim();
+    if (!teacherName || !username || !password) {
+        showToast("يرجى اختيار المعلم وإدخال اسم المستخدم وكلمة المرور!", "warning");
+        return;
+    }
+
+    const saveBtn = document.querySelector('#sectionTeachersPortalAdmin button[onclick="createTeacherPortalAccount()"]');
+    const origHtml = saveBtn ? saveBtn.innerHTML : "";
+    if (saveBtn) {
+        saveBtn.disabled = true;
+        saveBtn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> جاري الحفظ...';
+    }
+
+    try {
+        const res = await fetch(portalUrl, {
+            method: "POST",
+            body: JSON.stringify({ action: "createTeacherAccount", teacherName, username, password })
+        });
+        const data = await res.json();
+        if (data && data.status === "success") {
+            const newAcc = data.account || {
+                accountId: data.accountId || ("TCH-" + Date.now()),
+                teacherName,
+                username,
+                password,
+                status: "نشط"
+            };
+            const existingIdx = _portalAccountsList.findIndex(a => normalizeArabicName(a.teacherName) === normalizeArabicName(teacherName));
+            if (existingIdx !== -1) _portalAccountsList[existingIdx] = newAcc;
+            else _portalAccountsList.push(newAcc);
+            try { localStorage.setItem(PORTAL_ACCOUNTS_CACHE_KEY, JSON.stringify(_portalAccountsList)); } catch (_) {}
+            renderTeacherPortalAccountsList(_portalAccountsList);
+
+            showToast(data.message || "تم حفظ حساب المعلم بنجاح!", "success");
+            document.getElementById("portalTeacherUsername").value = "";
+            document.getElementById("portalTeacherPassword").value = "";
+        } else {
+            showToast((data && data.message) || "حدث خطأ أثناء حفظ الحساب.", "danger");
+        }
+    } catch (_) {
+        showToast("تعذر الاتصال برابط منصة المعلمين.", "danger");
+    } finally {
+        if (saveBtn) {
+            saveBtn.disabled = false;
+            saveBtn.innerHTML = origHtml;
+        }
+    }
+}
+
+async function loadTeacherPortalAccounts() {
+    const box = document.getElementById("portalAccountsListBox");
+    const portalUrl = getSavedTeachersPortalUrl();
+    if (!box || !portalUrl) return;
+
+    try {
+        const cached = localStorage.getItem(PORTAL_ACCOUNTS_CACHE_KEY);
+        if (cached) {
+            const parsed = JSON.parse(cached);
+            if (Array.isArray(parsed)) {
+                _portalAccountsList = parsed;
+                renderTeacherPortalAccountsList(_portalAccountsList);
+            }
+        }
+    } catch (_) {}
+
+    try {
+        const res = await fetch(`${portalUrl}?action=getTeacherAccounts&t=${Date.now()}`);
+        const data = await res.json();
+        const list = (data && Array.isArray(data.accounts)) ? data.accounts : [];
+        _portalAccountsList = list;
+        try { localStorage.setItem(PORTAL_ACCOUNTS_CACHE_KEY, JSON.stringify(list)); } catch (_) {}
+        renderTeacherPortalAccountsList(list);
+    } catch (_) {
+        if (_portalAccountsList.length === 0) {
+            box.innerHTML = `<div style="font-size:13px;color:#dc2626;padding:10px;">تعذر جلب حسابات المعلمين، اضغط تحديث للمحاولة مرة أخرى.</div>`;
+        }
+    }
+}
+
+async function deleteTeacherPortalAccount(accountId, teacherName = "") {
+    const label = teacherName ? `أ/ ${teacherName}` : "هذا المعلم";
+    if (!confirm(`هل أنت متأكد من حذف حساب ${label} من منصة المعلمين؟`)) return;
+    const deleteReports = confirm(`هل تريد أيضاً حذف جميع تقارير ودرجات ${label} من سجل أولياء الأمور؟\n\n(موافق = حذف الحساب والتقارير | إلغاء = حذف الحساب فقط)`);
+
+    const portalUrl = getSavedTeachersPortalUrl();
+    if (!portalUrl) {
+        showToast("رابط منصة المعلمين غير مضبوط.", "warning");
+        return;
+    }
+
+    // حذف متفائل فوري من الواجهة والكاش
+    const prevList = _portalAccountsList.slice();
+    _portalAccountsList = _portalAccountsList.filter(a => a.accountId !== accountId);
+    renderTeacherPortalAccountsList(_portalAccountsList);
+
+    try {
+        const res = await fetch(portalUrl, {
+            method: "POST",
+            body: JSON.stringify({
+                action: "deleteTeacherAccount",
+                accountId,
+                teacherName,
+                deleteReports
+            })
+        });
+        const data = await res.json();
+        if (data && data.status === "success") {
+            try { localStorage.setItem(PORTAL_ACCOUNTS_CACHE_KEY, JSON.stringify(_portalAccountsList)); } catch (_) {}
+            showToast(data.message || "تم حذف الحساب بنجاح.", "success");
+        } else {
+            _portalAccountsList = prevList;
+            renderTeacherPortalAccountsList(_portalAccountsList);
+            showToast((data && data.message) || "تعذر حذف الحساب.", "danger");
+        }
+    } catch (_) {
+        _portalAccountsList = prevList;
+        renderTeacherPortalAccountsList(_portalAccountsList);
+        showToast("حدث خطأ أثناء الاتصال بالخادم لحذف الحساب.", "danger");
+    }
+}

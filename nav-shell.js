@@ -105,11 +105,48 @@
         }
     }
 
+    function setupScrollAndReveals() {
+        const nav = document.getElementById("enterpriseTopNav");
+        if (nav) {
+            const onScroll = () => {
+                nav.classList.toggle("is-scrolled", window.scrollY > 12);
+            };
+            window.addEventListener("scroll", onScroll, { passive: true });
+            onScroll();
+        }
+
+        const reduceMotion = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+        const targets = document.querySelectorAll(".section, .kpi-card, .kpi-card-rep, .chart-card-box, .table-panel-card");
+        if (reduceMotion || typeof IntersectionObserver === "undefined") {
+            targets.forEach(el => el.classList.add("is-visible"));
+            return;
+        }
+
+        const obs = new IntersectionObserver((entries) => {
+            entries.forEach((entry, i) => {
+                if (entry.isIntersecting) {
+                    entry.target.style.transitionDelay = `${Math.min(i * 45, 220)}ms`;
+                    entry.target.classList.add("is-visible");
+                    obs.unobserve(entry.target);
+                }
+            });
+        }, { threshold: 0.06 });
+
+        targets.forEach(el => {
+            el.classList.add("sc-reveal");
+            obs.observe(el);
+        });
+    }
+
     window.renderEnterpriseTopNav = renderEnterpriseTopNav;
 
     if (document.readyState === "loading") {
-        document.addEventListener("DOMContentLoaded", renderEnterpriseTopNav);
+        document.addEventListener("DOMContentLoaded", () => {
+            renderEnterpriseTopNav();
+            setupScrollAndReveals();
+        });
     } else {
         renderEnterpriseTopNav();
+        setupScrollAndReveals();
     }
 })();

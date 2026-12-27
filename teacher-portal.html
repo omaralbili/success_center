@@ -1,0 +1,717 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <link rel="preconnect" href="https://script.google.com" crossorigin>
+    <link rel="dns-prefetch" href="https://script.googleusercontent.com">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0">
+    <title>منصة المعلمين — تقارير ودرجات الطلاب | سنتر النجاح</title>
+
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=Inter:wght@500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <link rel="icon" type="image/png" href="logo.png">
+
+    <style>
+        :root {
+            --tp-bg: #F5F8FC;
+            --tp-surface: #FFFFFF;
+            --tp-soft: #EAF3FF;
+            --tp-border: #E5EAF2;
+            --tp-ink: #17243A;
+            --tp-muted: #718096;
+            --tp-teal: #1769D2;
+            --tp-teal-soft: #EAF3FF;
+            --tp-navy: #102A56;
+            --tp-navy-soft: #EAF3FF;
+            --tp-amber: #d97706;
+            --tp-amber-soft: #fef3c7;
+            --tp-coral: #e11d48;
+            --tp-coral-soft: #ffe4e6;
+            --tp-shadow: 0 1px 2px rgba(16, 42, 86, 0.04), 0 4px 14px -4px rgba(16, 42, 86, 0.05);
+        }
+
+        [data-theme="dark"] {
+            --tp-bg: #0B1220;
+            --tp-surface: #152238;
+            --tp-soft: #101B2D;
+            --tp-border: #1C2B43;
+            --tp-ink: #F1F5FC;
+            --tp-muted: #A5B3C7;
+            --tp-teal: #4A9AFF;
+            --tp-teal-soft: rgba(74, 154, 255, 0.16);
+            --tp-navy: #4A9AFF;
+            --tp-navy-soft: rgba(74, 154, 255, 0.16);
+            --tp-amber: #fbbf24;
+            --tp-amber-soft: rgba(245, 158, 11, 0.16);
+            --tp-coral: #fb7185;
+            --tp-coral-soft: rgba(244, 63, 94, 0.16);
+            --tp-shadow: 0 2px 10px rgba(0, 0, 0, 0.32);
+        }
+
+        * { box-sizing: border-box; }
+
+        html, body {
+            margin: 0;
+            padding: 0;
+            max-width: 100%;
+            overflow-x: hidden;
+            font-family: 'IBM Plex Sans Arabic', 'Inter', 'Cairo', sans-serif;
+            background: var(--tp-bg);
+            color: var(--tp-ink);
+            line-height: 1.6;
+        }
+
+        /* ── شاشة تسجيل دخول المعلم (تصميم تحريري مستوحى من كانفا) ── */
+        .tp-login-wrap {
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 20px 14px;
+        }
+
+        .tp-login-card {
+            width: 100%;
+            max-width: 440px;
+            background: var(--tp-surface);
+            border: 1px solid var(--tp-border);
+            border-radius: 20px;
+            padding: 32px 26px;
+            box-shadow: var(--tp-shadow);
+            position: relative;
+        }
+
+        .tp-login-ribbon {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            background: var(--tp-teal-soft);
+            color: var(--tp-teal);
+            padding: 5px 12px;
+            border-radius: 999px;
+            font-size: 12px;
+            font-weight: 800;
+            margin-bottom: 14px;
+        }
+
+        .tp-login-header {
+            text-align: center;
+            margin-bottom: 22px;
+        }
+
+        .tp-login-header img {
+            width: 70px;
+            height: 70px;
+            border-radius: 16px;
+            object-fit: contain;
+            margin-bottom: 10px;
+        }
+
+        .tp-login-header h1 {
+            margin: 0 0 6px;
+            font-size: 22px;
+            font-weight: 900;
+        }
+
+        .tp-login-header p {
+            margin: 0;
+            font-size: 13.5px;
+            color: var(--tp-muted);
+        }
+
+        .tp-field {
+            margin-bottom: 14px;
+        }
+
+        .tp-field label {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            font-size: 13px;
+            font-weight: 800;
+            margin-bottom: 6px;
+            color: var(--tp-ink);
+        }
+
+        .tp-field input,
+        .tp-field select,
+        .tp-field textarea {
+            width: 100%;
+            padding: 11px 14px;
+            border-radius: 10px;
+            border: 1.5px solid var(--tp-border);
+            background: var(--tp-soft);
+            color: var(--tp-ink);
+            font-family: inherit;
+            font-size: 15px;
+            outline: none;
+        }
+
+        .tp-field input:focus,
+        .tp-field select:focus,
+        .tp-field textarea:focus {
+            border-color: var(--tp-teal);
+            background: var(--tp-surface);
+        }
+
+        .tp-btn {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            padding: 11px 18px;
+            border-radius: 10px;
+            border: none;
+            font-family: inherit;
+            font-size: 14px;
+            font-weight: 800;
+            cursor: pointer;
+            text-decoration: none;
+            transition: opacity 0.15s ease, transform 0.15s ease;
+        }
+
+        .tp-btn:hover { opacity: 0.94; }
+        .tp-btn-primary { background: var(--tp-teal); color: #ffffff; }
+        .tp-btn-navy { background: #1e3a8a; color: #ffffff; }
+        .tp-btn-ghost { background: var(--tp-soft); color: var(--tp-ink); border: 1px solid var(--tp-border); }
+        .tp-btn-danger { background: var(--tp-coral-soft); color: var(--tp-coral); border: 1px solid rgba(225, 29, 72, 0.25); }
+
+        /* ── لوحة المعلم الرئيسية ── */
+        .tp-shell {
+            max-width: 1320px;
+            margin: 0 auto;
+            padding: 16px 14px 40px;
+        }
+
+        .tp-topbar {
+            background: var(--tp-surface);
+            border: 1px solid var(--tp-border);
+            border-radius: 16px;
+            padding: 14px 18px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            gap: 12px;
+            margin-bottom: 18px;
+            box-shadow: var(--tp-shadow);
+        }
+
+        .tp-brand-box {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .tp-brand-box img {
+            width: 44px;
+            height: 44px;
+            border-radius: 12px;
+            object-fit: contain;
+        }
+
+        .tp-brand-box h2 {
+            margin: 0;
+            font-size: 18px;
+            font-weight: 900;
+        }
+
+        .tp-brand-box p {
+            margin: 2px 0 0;
+            font-size: 12.5px;
+            color: var(--tp-muted);
+            font-weight: 600;
+        }
+
+        .tp-top-actions {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            flex-wrap: wrap;
+        }
+
+        /* ── بطاقات الإحصائيات (Canva Bento Grid) ── */
+        .tp-kpi-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
+            gap: 14px;
+            margin-bottom: 18px;
+        }
+
+        .tp-kpi-card {
+            background: var(--tp-surface);
+            border: 1px solid var(--tp-border);
+            border-radius: 16px;
+            padding: 16px 18px;
+            display: flex;
+            align-items: center;
+            gap: 14px;
+            box-shadow: var(--tp-shadow);
+        }
+
+        .tp-kpi-icon {
+            width: 48px;
+            height: 48px;
+            border-radius: 14px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 20px;
+            flex-shrink: 0;
+        }
+
+        .tp-kpi-val { font-size: 22px; font-weight: 900; line-height: 1.2; }
+        .tp-kpi-lbl { font-size: 12.5px; color: var(--tp-muted); font-weight: 700; }
+
+        /* ── شريط الفلاتر المنظم بالقوائم المنسدلة ── */
+        .tp-filters-bar {
+            background: var(--tp-surface);
+            border: 1px solid var(--tp-border);
+            border-radius: 16px;
+            padding: 16px 18px;
+            margin-bottom: 18px;
+            box-shadow: var(--tp-shadow);
+        }
+
+        .tp-filters-grid {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 12px;
+            margin-top: 10px;
+        }
+
+        @media (max-width: 900px) {
+            .tp-filters-grid {
+                grid-template-columns: repeat(2, 1fr);
+            }
+        }
+
+        @media (max-width: 540px) {
+            .tp-filters-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        .tp-status-pill {
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+            padding: 3px 9px;
+            border-radius: 999px;
+            font-size: 11.5px;
+            font-weight: 800;
+            white-space: nowrap;
+        }
+        .tp-status-pill.done {
+            background: var(--tp-teal-soft);
+            color: var(--tp-teal);
+        }
+        .tp-status-pill.pending {
+            background: var(--tp-amber-soft);
+            color: var(--tp-amber);
+        }
+
+        /* ── شبكة العمل: قائمة الطلاب + نموذج التقرير ── */
+        .tp-workspace-grid {
+            display: grid;
+            grid-template-columns: 1fr 1.15fr;
+            gap: 18px;
+            margin-bottom: 20px;
+        }
+
+        .tp-panel {
+            background: var(--tp-surface);
+            border: 1px solid var(--tp-border);
+            border-radius: 16px;
+            padding: 18px;
+            box-shadow: var(--tp-shadow);
+            min-width: 0;
+        }
+
+        .tp-panel-title {
+            margin: 0 0 14px;
+            font-size: 16px;
+            font-weight: 900;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+        }
+
+        .tp-students-list {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            max-height: 440px;
+            overflow-y: auto;
+        }
+
+        .tp-student-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+            padding: 10px 12px;
+            border-radius: 12px;
+            border: 1px solid var(--tp-border);
+            background: var(--tp-soft);
+            cursor: pointer;
+        }
+
+        .tp-student-row:hover,
+        .tp-student-row.selected {
+            border-color: var(--tp-teal);
+            background: var(--tp-teal-soft);
+        }
+
+        .tp-form-grid-2 {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 12px;
+        }
+
+        /* ── جدول التقارير المحفوظة ── */
+        .tp-table-wrap {
+            overflow-x: auto;
+        }
+
+        .tp-table {
+            width: 100%;
+            border-collapse: collapse;
+            min-width: 720px;
+            font-size: 13.5px;
+        }
+
+        .tp-table th, .tp-table td {
+            padding: 10px 12px;
+            border-bottom: 1px solid var(--tp-border);
+            text-align: center;
+        }
+
+        .tp-table th {
+            background: var(--tp-soft);
+            font-weight: 800;
+            font-size: 12.5px;
+        }
+
+        .tp-score-pill {
+            display: inline-block;
+            padding: 4px 10px;
+            border-radius: 999px;
+            font-weight: 800;
+            font-size: 12.5px;
+            background: var(--tp-teal-soft);
+            color: var(--tp-teal);
+        }
+
+        .tp-toast-box {
+            position: fixed;
+            bottom: 20px;
+            left: 20px;
+            z-index: 99999;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+
+        .tp-toast {
+            padding: 11px 16px;
+            border-radius: 10px;
+            font-weight: 700;
+            font-size: 13.5px;
+            color: #fff;
+            background: #1e293b;
+            box-shadow: 0 8px 20px rgba(0, 0, 0, 0.2);
+        }
+        .tp-toast.success { background: #0f766e; }
+        .tp-toast.danger { background: #dc2626; }
+        .tp-toast.warning { background: #d97706; }
+
+        @media (max-width: 900px) {
+            .tp-workspace-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        @media (max-width: 600px) {
+            .tp-form-grid-2 {
+                grid-template-columns: 1fr;
+            }
+            .tp-topbar {
+                flex-direction: column;
+                align-items: stretch;
+            }
+            .tp-top-actions {
+                justify-content: space-between;
+            }
+        }
+    </style>
+</head>
+<body>
+
+    <div id="tpToastContainer" class="tp-toast-box"></div>
+
+    <!-- 1. شاشة تسجيل دخول المعلم -->
+    <div id="teacherLoginView" class="tp-login-wrap">
+        <div class="tp-login-card">
+            <div class="tp-login-header">
+                <div class="tp-login-ribbon"><i class="fa-solid fa-chalkboard-user"></i> بوابة المعلم التعليمية</div>
+                <br>
+                <img src="logo.png" alt="سنتر النجاح" loading="lazy" decoding="async">
+                <h1>منصة المعلمين</h1>
+                <p>سجّل دخولك لمتابعة مجموعاتك وإدخال تقارير ودرجات الطلاب الشهرية</p>
+            </div>
+
+            <form onsubmit="handleTeacherLogin(event)">
+                <div class="tp-field">
+                    <label><i class="fa-solid fa-user"></i> اسم المستخدم:</label>
+                    <input type="text" id="tpLoginUser" placeholder="أدخل اسم المستخدم..." required autocomplete="username">
+                </div>
+                <div class="tp-field">
+                    <label><i class="fa-solid fa-lock"></i> كلمة المرور:</label>
+                    <input type="password" id="tpLoginPass" placeholder="••••••••" required autocomplete="current-password">
+                </div>
+                <button type="submit" id="tpLoginBtn" class="tp-btn tp-btn-primary" style="width: 100%; margin-top: 6px;">
+                    <i class="fa-solid fa-right-to-bracket"></i>
+                    <span>دخول إلى لوحة المعلم</span>
+                </button>
+            </form>
+
+            <div style="margin-top: 16px; display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap;">
+                <a href="index.html" class="tp-btn tp-btn-ghost" style="padding: 8px 12px; font-size: 12.5px;">
+                    <i class="fa-solid fa-arrow-right"></i> الرئيسية
+                </a>
+                <button type="button" class="tp-btn tp-btn-ghost" onclick="toggleTpTheme()" style="padding: 8px 12px; font-size: 12.5px;">
+                    <i class="fa-solid fa-moon"></i> المظهر
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 2. لوحة تحكم المعلم -->
+    <div id="teacherDashboardView" class="tp-shell" style="display: none;">
+        <header class="tp-topbar">
+            <div class="tp-brand-box">
+                <img src="logo.png" alt="سنتر النجاح" loading="lazy" decoding="async">
+                <div>
+                    <h2 id="tpWelcomeTeacher">مرحباً أ/ —</h2>
+                    <p>إدارة المجموعات، درجات الامتحانات الشهرية، وتقارير أولياء الأمور</p>
+                </div>
+            </div>
+            <div class="tp-top-actions">
+                <input type="month" id="tpMonthFilter" onchange="renderTeacherWorkspace()" style="padding: 8px 12px; border-radius: 10px; border: 1.5px solid var(--tp-border); background: var(--tp-soft); color: var(--tp-ink); font-family: inherit; font-weight: 800;">
+                <button type="button" class="tp-btn tp-btn-ghost" onclick="showAllTeacherMonths()" title="عرض تقارير كل الشهور">كل الشهور</button>
+                <button type="button" class="tp-btn tp-btn-ghost" onclick="refreshTeacherData()" title="تحديث البيانات">
+                    <i class="fa-solid fa-rotate"></i>
+                </button>
+                <button type="button" class="tp-btn tp-btn-ghost" onclick="toggleTpTheme()" title="تبديل المظهر">
+                    <i class="fa-solid fa-circle-half-stroke"></i>
+                </button>
+                <button type="button" class="tp-btn tp-btn-danger" onclick="teacherLogout()">
+                    <i class="fa-solid fa-right-from-bracket"></i> خروج
+                </button>
+            </div>
+        </header>
+
+        <!-- بطاقات الإحصائيات -->
+        <div class="tp-kpi-grid">
+            <div class="tp-kpi-card">
+                <div class="tp-kpi-icon" style="background: var(--tp-teal-soft); color: var(--tp-teal);"><i class="fa-solid fa-layer-group"></i></div>
+                <div>
+                    <div class="tp-kpi-val" id="tpKpiGroups">0</div>
+                    <div class="tp-kpi-lbl">عدد المجموعات / الصفوف</div>
+                </div>
+            </div>
+            <div class="tp-kpi-card">
+                <div class="tp-kpi-icon" style="background: var(--tp-navy-soft); color: var(--tp-navy);"><i class="fa-solid fa-user-graduate"></i></div>
+                <div>
+                    <div class="tp-kpi-val" id="tpKpiStudents">0</div>
+                    <div class="tp-kpi-lbl">إجمالي طلابك المسجلين</div>
+                </div>
+            </div>
+            <div class="tp-kpi-card">
+                <div class="tp-kpi-icon" style="background: var(--tp-amber-soft); color: var(--tp-amber);"><i class="fa-solid fa-file-pen"></i></div>
+                <div>
+                    <div class="tp-kpi-val" id="tpKpiReports">0</div>
+                    <div class="tp-kpi-lbl">التقارير المسجلة بالشهر</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- شريط تصفية المجموعات والطلاب بالقوائم المنسدلة -->
+        <div class="tp-filters-bar">
+            <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
+                <div style="font-weight: 900; font-size: 14.5px;"><i class="fa-solid fa-filter" style="color: var(--tp-teal);"></i> تصفية المجموعات والطلاب</div>
+                <button type="button" class="tp-btn tp-btn-ghost" onclick="resetTeacherFilters()" style="padding:5px 12px;font-size:12px;"><i class="fa-solid fa-rotate-left"></i> إعادة ضبط</button>
+            </div>
+            <div class="tp-filters-grid">
+                <div class="tp-field" style="margin-bottom:0;">
+                    <label>المرحلة الدراسية:</label>
+                    <select id="tpFilterCategory" onchange="onTpFilterCategoryChange()">
+                        <option value="">-- كل المراحل --</option>
+                    </select>
+                </div>
+                <div class="tp-field" style="margin-bottom:0;">
+                    <label>الصف الدراسي:</label>
+                    <select id="tpFilterGrade" onchange="renderStudentsList()">
+                        <option value="">-- كل الصفوف --</option>
+                    </select>
+                </div>
+                <div class="tp-field" style="margin-bottom:0;">
+                    <label>حالة التقرير الشهري:</label>
+                    <select id="tpFilterReportStatus" onchange="renderStudentsList()">
+                        <option value="">-- جميع الطلاب --</option>
+                        <option value="pending">لم يُقيّم بعد ⏳</option>
+                        <option value="done">تم التقييم ✅</option>
+                    </select>
+                </div>
+                <div class="tp-field" style="margin-bottom:0;">
+                    <label>بحث باسم الطالب:</label>
+                    <input type="text" id="tpStudentSearch" placeholder="اكتب اسم الطالب..." oninput="renderStudentsList()">
+                </div>
+            </div>
+        </div>
+
+        <!-- مساحة العمل: الطلاب + إضافة التقرير -->
+        <div class="tp-workspace-grid">
+            <!-- قائمة الطلاب -->
+            <div class="tp-panel">
+                <div class="tp-panel-title">
+                    <span><i class="fa-solid fa-users" style="color: var(--tp-navy);"></i> طلاب المجموعة</span>
+                    <span id="tpStudentsBadge" style="font-size: 12px; color: var(--tp-muted);">0 طالب</span>
+                </div>
+                <div id="tpStudentsList" class="tp-students-list"></div>
+            </div>
+
+            <!-- نموذج إدخال التقرير والدرجة -->
+            <div class="tp-panel">
+                <div class="tp-panel-title">
+                    <span id="tpFormTitle"><i class="fa-solid fa-award" style="color: var(--tp-teal);"></i> إضافة تقرير ودرجة امتحان</span>
+                    <button type="button" id="tpCancelEditBtn" onclick="resetReportForm()" class="tp-btn tp-btn-ghost" style="display: none; padding: 5px 10px; font-size: 12px;">إلغاء التعديل</button>
+                </div>
+
+                <form onsubmit="saveTeacherStudentReport(event)">
+                    <input type="hidden" id="tpEditReportId" value="">
+                    <div class="tp-form-grid-2">
+                        <div class="tp-field">
+                            <label>اختيار سريع للطالب:</label>
+                            <select id="tpRepStudentSelect" onchange="onTpStudentSelectChange(this.value)">
+                                <option value="">-- اختر طالباً من القائمة --</option>
+                            </select>
+                        </div>
+                        <div class="tp-field">
+                            <label>اسم الطالب:</label>
+                            <input type="text" id="tpRepStudentName" placeholder="أو اكتب اسم الطالب هنا" required>
+                        </div>
+                    </div>
+
+                    <div class="tp-form-grid-2">
+                        <div class="tp-field">
+                            <label>الشهر:</label>
+                            <input type="month" id="tpRepMonth" required>
+                        </div>
+                        <div class="tp-field">
+                            <label>اسم المجموعة (اختياري):</label>
+                            <input type="text" id="tpRepGroup" placeholder="مثال: مجموعة السبت والثلاثاء">
+                        </div>
+                    </div>
+
+                    <div class="tp-form-grid-2">
+                        <div class="tp-field">
+                            <label>المرحلة الدراسية:</label>
+                            <select id="tpRepCategory" onchange="onTpFormCategoryChange()">
+                                <option value="">-- اختر المرحلة --</option>
+                                <option value="ابتدائي">ابتدائي</option>
+                                <option value="ابتدائي لغات">ابتدائي لغات</option>
+                                <option value="اعدادي">إعدادي</option>
+                                <option value="اعدادي لغات">إعدادي لغات</option>
+                                <option value="ثانوي">ثانوي</option>
+                                <option value="ثانوي لغات">ثانوي لغات</option>
+                            </select>
+                        </div>
+                        <div class="tp-field">
+                            <label>الصف الدراسي:</label>
+                            <select id="tpRepGrade">
+                                <option value="">-- اختر الصف --</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div class="tp-field">
+                        <label>اسم الامتحان / التقييم:</label>
+                        <input type="text" id="tpRepExamTitle" placeholder="مثال: امتحان شهر ديسمبر" required>
+                    </div>
+
+                    <div class="tp-form-grid-2">
+                        <div class="tp-field">
+                            <label>درجة الطالب:</label>
+                            <input type="number" step="0.5" id="tpRepScore" placeholder="مثال: 46" required>
+                        </div>
+                        <div class="tp-field">
+                            <label>الدرجة النهائية (من):</label>
+                            <input type="number" step="0.5" id="tpRepMaxScore" value="50" required>
+                        </div>
+                    </div>
+
+                    <div class="tp-field">
+                        <label>التقييم العام لمستوى الطالب:</label>
+                        <select id="tpRepLevel">
+                            <option value="ممتاز 🌟">ممتاز 🌟</option>
+                            <option value="جيد جداً 👍">جيد جداً 👍</option>
+                            <option value="جيد 👌">جيد 👌</option>
+                            <option value="مقبول">مقبول</option>
+                            <option value="يحتاج متابعة ⚠️">يحتاج متابعة ⚠️</option>
+                        </select>
+                    </div>
+
+                    <div class="tp-field">
+                        <label>ملاحظات المعلم لولي الأمر:</label>
+                        <textarea id="tpRepNotes" rows="2" placeholder="اكتب ملاحظاتك حول مستوى الطالب أو واجباته..."></textarea>
+                    </div>
+
+                    <div style="display:flex;gap:10px;flex-wrap:wrap;">
+                        <button type="submit" id="tpSaveReportBtn" class="tp-btn tp-btn-primary" style="flex:1;min-width:170px;">
+                            <i class="fa-solid fa-floppy-disk"></i>
+                            <span>حفظ التقرير والدرجة</span>
+                        </button>
+                        <button type="button" id="tpSendWhatsAppBtn" onclick="sendReportViaWhatsApp()" class="tp-btn" style="flex:1;min-width:170px;background:#16a34a;color:#ffffff;">
+                            <i class="fa-brands fa-whatsapp" style="font-size:17px;"></i>
+                            <span>إرسال على الواتساب</span>
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        <!-- جدول التقارير المسجلة -->
+        <div class="tp-panel">
+            <div class="tp-panel-title">
+                <span><i class="fa-solid fa-table-list" style="color: var(--tp-amber);"></i> سجل التقارير والدرجات المحفوظة</span>
+                <span id="tpReportsCountBadge" style="font-size: 12.5px; color: var(--tp-muted);">0 تقرير</span>
+            </div>
+            <div class="tp-table-wrap">
+                <table class="tp-table">
+                    <thead>
+                        <tr>
+                            <th>#</th>
+                            <th>اسم الطالب</th>
+                            <th>المرحلة / الصف</th>
+                            <th>الشهر</th>
+                            <th>الامتحان</th>
+                            <th>الدرجة</th>
+                            <th>المستوى</th>
+                            <th>الملاحظات</th>
+                            <th>إجراء</th>
+                        </tr>
+                    </thead>
+                    <tbody id="tpReportsTableBody"></tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <script src="teacher-portal.js?v=20261227_4"></script>
+</body>
+</html>

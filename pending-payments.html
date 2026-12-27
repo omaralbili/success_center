@@ -127,8 +127,8 @@
             top: 0;
             right: 0;
             left: 0;
-            height: 4px;
-            background: linear-gradient(90deg, #f59e0b, #ec4899, #6366f1);
+            height: 3px;
+            background: #d97706;
         }
 
         .header-content-row {
@@ -148,16 +148,16 @@
         }
 
         .header-icon-badge {
-            width: 54px;
-            height: 54px;
-            border-radius: 16px;
-            background: linear-gradient(135deg, #f59e0b 0%, #d97706 100%);
+            width: 48px;
+            height: 48px;
+            border-radius: 10px;
+            background: #d97706;
             color: #ffffff;
             display: flex;
             align-items: center;
             justify-content: center;
-            font-size: 24px;
-            box-shadow: 0 8px 18px rgba(245, 158, 11, 0.3);
+            font-size: 22px;
+            box-shadow: none;
             flex-shrink: 0;
         }
 
@@ -492,9 +492,9 @@
         }
 
         .btn-action-confirm {
-            background: linear-gradient(135deg, #10b981 0%, #059669 100%);
+            background: #0f766e;
             color: #ffffff;
-            box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
+            box-shadow: none;
         }
 
         .btn-action-confirm:hover {
@@ -504,9 +504,9 @@
         }
 
         .btn-action-reject {
-            background: linear-gradient(135deg, #ef4444 0%, #dc2626 100%);
+            background: #dc2626;
             color: #ffffff;
-            box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
+            box-shadow: none;
         }
 
         .btn-action-reject:hover {
@@ -522,9 +522,7 @@
             left: 0;
             width: 100%;
             height: 100%;
-            background: rgba(15, 23, 42, 0.7);
-            backdrop-filter: blur(12px);
-            -webkit-backdrop-filter: blur(12px);
+            background: rgba(15, 23, 42, 0.72);
             display: none;
             align-items: center;
             justify-content: center;
@@ -687,7 +685,7 @@
     <!-- الترويسة العلوية الفاخرة (SaaS Navbar) -->
     <header class="top-navbar">
         <div class="top-navbar-brand">
-            <img src="logo.png" alt="شعار السنتر" class="header-logo">
+            <img src="logo.png" alt="شعار السنتر" class="header-logo" loading="lazy" decoding="async">
             <div>
                 <h1 class="brand-title">نظام إدارة السنتر</h1>
                 <p class="brand-subtitle">مراجعة وتأكيد طلبات دفع الطلاب</p>
@@ -758,7 +756,7 @@
                 <button class="receipt-close-circle" onclick="closeImageModalDirect()" type="button" aria-label="إغلاق">&times;</button>
             </div>
             <div class="receipt-modal-body" id="receiptModalBody">
-                <img id="modalPreviewImage" src="" alt="إيصال الدفع" class="receipt-image-frame" onerror="handleReceiptImageError()">
+                <img id="modalPreviewImage" src="" alt="إيصال الدفع" class="receipt-image-frame" loading="lazy" decoding="async" onerror="handleReceiptImageError()">
                 <iframe id="modalPreviewIframe" src="" class="receipt-image-frame" style="display: none; width: 100%; height: 55vh; border: none; border-radius: 12px;" allow="autoplay"></iframe>
                 <div id="receiptFallbackNotice" style="display: none; text-align: center; padding: 24px 16px;">
                     <i class="fa-solid fa-file-invoice-dollar" style="font-size: 52px; color: #6366f1; margin-bottom: 12px; display: block;"></i>
@@ -794,5 +792,6 @@
 
     <script src="pending-payments.js?v=1793827311108"></script>
     <script src="nav-shell.js?v=20261212"></script>
+    <script src="privacy-mask.js?v=20261227"></script>
 </body>
 </html>

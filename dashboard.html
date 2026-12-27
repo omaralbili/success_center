@@ -84,9 +84,7 @@
             position: fixed;
             inset: 0;
             z-index: 999999;
-            background: rgba(15, 23, 42, 0.65);
-            backdrop-filter: blur(12px);
-            -webkit-backdrop-filter: blur(12px);
+            background: rgba(15, 23, 42, 0.72);
             display: none;
             align-items: center;
             justify-content: center;
@@ -287,9 +285,9 @@
            شريط نسبة السنتر التفاعلي
            =================================================== */
         .share-control-pill-box {
-            background: linear-gradient(135deg, rgba(99, 102, 241, 0.08) 0%, rgba(16, 185, 129, 0.06) 100%);
-            border: 1.5px solid rgba(99, 102, 241, 0.22);
-            border-radius: 18px;
+            background: var(--dash-surface);
+            border: 1px solid var(--dash-border);
+            border-radius: 12px;
             padding: 14px 20px;
             margin-bottom: 22px;
             display: flex;
@@ -356,7 +354,7 @@
             justify-content: center;
             padding: 24px;
             border-color: #bfdbfe;
-            background: linear-gradient(180deg, rgba(29, 78, 216, 0.04) 0%, transparent 100%);
+            background: var(--dash-surface);
         }
         .stats-cards-grid .card-revenue .kpi-num {
             font-size: clamp(32px, 3.2vw, 42px);
@@ -775,7 +773,7 @@
         <!-- شريط الرأس الموحد للمشروع -->
         <div class="header-bar">
             <div class="brand-wrapper">
-                <img src="logo.png" alt="شعار سنتر النجاح" class="header-logo">
+                <img src="logo.png" alt="شعار سنتر النجاح" class="header-logo" loading="lazy" decoding="async">
                 <div class="brand-text">
                     <h1>داشبورد الإحصائيات والأرباح</h1>
                     <p>الإدارة المالية والتشغيلية • متابعة لحظية لتحصيلات المدرسين والأرباح</p>
@@ -1119,5 +1117,6 @@
     <!-- منطق الداشبورد -->
     <script src="dashboard.js"></script>
     <script src="nav-shell.js?v=20261212"></script>
+    <script src="privacy-mask.js?v=20261227"></script>
 </body>
 </html>
