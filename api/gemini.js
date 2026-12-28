@@ -4,7 +4,7 @@
    ويمنع ظهوره نهائياً في GitHub أو متصفح المستخدم
    =================================================== */
 
-const ALLOWED_MODELS = ["gemini-3.8-flash", "gemini-2.5-flash"];
+const ALLOWED_MODELS = ["gemini-3.5-flash-lite", "gemini-3.5-flash", "gemini-3.8-flash"];
 
 function isAllowedOrigin(req) {
     const origin = (req.headers.origin || req.headers.referer || "").toLowerCase();
