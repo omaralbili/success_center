@@ -2,9 +2,11 @@
    teacher-portal.js — منصة المعلمين لإدارة الدرجات والتقارير
    =================================================== */
 const STUDENTS_DB_URL = "https://script.google.com/macros/s/AKfycbx35GjixD83S6R69c2mnA9KvgG93I0PX-yrIDdokwLRzaTTkd9fRR3fwuyHRWLUJDK5/exec";
+const ATTENDANCE_DB_URL = "https://script.google.com/macros/s/AKfycbwqGlBz-aIG9uqyHOB5Y30Io7GnIkRzKWbejh-nHMl2nhVXEUNkNPAG9S4IvXRObd-N/exec";
 const DEFAULT_TEACHERS_PORTAL_URL = "https://script.google.com/macros/s/AKfycbxK1cxFZPPVveYQLUqNSoELW-utx3gIYJYXaB2DLz2yvvpglpEyWUiDcCu25Ulxiv6GIw/exec";
 const PORTAL_URL_STORAGE_KEY = "center_teachers_portal_url";
 const TEACHER_SESSION_KEY = "center_teacher_portal_session";
+const AI_PROXY_ENDPOINT = "/api/gemini";
 
 function getTeachersPortalUrl() {
     return (localStorage.getItem(PORTAL_URL_STORAGE_KEY) || DEFAULT_TEACHERS_PORTAL_URL || "").trim();
@@ -22,6 +24,7 @@ const TP_GRADES_DATA = {
 let currentTeacherAccount = null;
 let teacherStudents = [];
 let teacherReports = [];
+let teacherAttendance = [];
 
 function normalizeAr(text) {
     if (!text) return "";
@@ -230,7 +233,15 @@ async function refreshTeacherData() {
             }).catch(() => {})
         : Promise.resolve();
 
-    await Promise.all([pStudents, pReports]);
+    const pAttendance = fetch(`${ATTENDANCE_DB_URL}?action=getAttendance&t=${Date.now()}`)
+        .then(r => r.json())
+        .then(d => {
+            if (d && Array.isArray(d.records)) {
+                teacherAttendance = d.records.filter(rec => normalizeAr(rec.teacher) === normT);
+            }
+        }).catch(() => {});
+
+    await Promise.all([pStudents, pReports, pAttendance]);
     renderTeacherWorkspace();
 }
 
@@ -278,6 +289,7 @@ function renderTeacherWorkspace() {
     populateTpFilterGrades();
     renderStudentsList();
     renderReportsTable(monthReports);
+    if (typeof updateTpNotificationBadge === "function") updateTpNotificationBadge();
 }
 
 function populateTpFilterGrades() {
@@ -631,3 +643,344 @@ document.addEventListener("DOMContentLoaded", () => {
         }
     } catch (_) {}
 });
+
+/* ===================================================
+   المساعد الذكي AI لتصحيح الاختبارات + إشعارات تحليل الأداء الشهري
+   =================================================== */
+let tpAiSelectedImage = null; // { mimeType, base64, dataUrl, name }
+let tpAiHistory = [];
+
+async function callGeminiApi(contents) {
+    const res = await fetch(AI_PROXY_ENDPOINT, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ contents })
+    });
+    let data = null;
+    try {
+        data = await res.json();
+    } catch (_) {
+        throw new Error(`استجابة غير متوقعة من الخادم (${res.status}).`);
+    }
+    if (!res.ok || data?.status !== "success" || !data?.text) {
+        throw new Error(data?.message || `تعذر الاتصال بخدمة الذكاء الاصطناعي (${res.status}).`);
+    }
+    return data.text;
+}
+
+function toggleTpAiAssistant(forceState) {
+    const wrap = document.getElementById("tpAiAssistantWrap");
+    if (!wrap) return;
+    const willOpen = typeof forceState === "boolean" ? forceState : !wrap.classList.contains("open");
+    wrap.classList.toggle("open", willOpen);
+    wrap.setAttribute("aria-hidden", willOpen ? "false" : "true");
+}
+
+function onTpAiImageSelected(event) {
+    const file = event?.target?.files?.[0];
+    if (!file) return;
+    if (!file.type.startsWith("image/")) {
+        showTpToast("يرجى اختيار ملف صورة صالح (JPG / PNG).", "warning");
+        return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => {
+        const dataUrl = String(reader.result || "");
+        const base64 = dataUrl.includes(",") ? dataUrl.split(",")[1] : dataUrl;
+        tpAiSelectedImage = {
+            mimeType: file.type || "image/jpeg",
+            base64,
+            dataUrl,
+            name: file.name || "صورة الاختبار"
+        };
+        const previewWrap = document.getElementById("tpAiImagePreviewWrap");
+        const previewImg = document.getElementById("tpAiImagePreviewImg");
+        const previewName = document.getElementById("tpAiImageName");
+        if (previewImg) previewImg.src = dataUrl;
+        if (previewName) previewName.textContent = tpAiSelectedImage.name;
+        if (previewWrap) previewWrap.classList.add("active");
+    };
+    reader.readAsDataURL(file);
+}
+
+function clearTpAiSelectedImage() {
+    tpAiSelectedImage = null;
+    const input = document.getElementById("tpAiImageInput");
+    if (input) input.value = "";
+    const previewWrap = document.getElementById("tpAiImagePreviewWrap");
+    if (previewWrap) previewWrap.classList.remove("active");
+}
+
+function appendTpAiMessage(role, text, imageDataUrl = "") {
+    const box = document.getElementById("tpAiChatMessages");
+    if (!box) return null;
+    const div = document.createElement("div");
+    div.className = `tp-ai-msg ${role}`;
+    if (imageDataUrl) {
+        const img = document.createElement("img");
+        img.src = imageDataUrl;
+        img.className = "tp-ai-msg-img";
+        img.alt = "صورة الاختبار";
+        div.appendChild(img);
+    }
+    const span = document.createElement("span");
+    span.textContent = text;
+    div.appendChild(span);
+    box.appendChild(div);
+    box.scrollTop = box.scrollHeight;
+    return div;
+}
+
+function clearTpAiChat() {
+    tpAiHistory = [];
+    clearTpAiSelectedImage();
+    const box = document.getElementById("tpAiChatMessages");
+    if (box) {
+        box.innerHTML = `<div class="tp-ai-msg bot">أهلاً بك يا أستاذ 👋انا مساعدك الذكي للسنتر . 
+ارفع صورة ورقة الاختبار من أيقونة الصورة بالأسفل، ويمكنك كتابة الإجابات الصحيحة (أو إرسال الصورة فقط) وسأقوم بتصحيحها وحساب الدرجة فوراً!</div>`;
+    }
+}
+
+async function sendTpAiChatMessage() {
+    const inputEl = document.getElementById("tpAiChatInput");
+    const sendBtn = document.getElementById("tpAiSendBtn");
+    const userText = (inputEl?.value || "").trim();
+    const imgObj = tpAiSelectedImage;
+
+    if (!userText && !imgObj) {
+        showTpToast("ارفع صورة الاختبار أو اكتب رسالتك أولاً.", "warning");
+        return;
+    }
+
+    const displayMsg = userText || (imgObj ? "تم إرسال صورة الاختبار للتصحيح" : "");
+    appendTpAiMessage("user", displayMsg, imgObj ? imgObj.dataUrl : "");
+
+    if (inputEl) inputEl.value = "";
+    clearTpAiSelectedImage();
+    if (sendBtn) sendBtn.disabled = true;
+
+    const thinkingEl = appendTpAiMessage("bot", "جاري تحليل الورقة وتصحيح الإجابات بالذكاء الاصطناعي... ⏳");
+
+    try {
+        const parts = [];
+        let prompt = "";
+        if (imgObj && userText) {
+            prompt = `أنت مساعد ذكي متخصص للمعلم في تصحيح الاختبارات بدقة.
+المعلم أرفق صورة ورقة إجابة الطالب مع نموذج الإجابات الصحيحة أو التعليمات التالية:
+"${userText}"
+
+المطلوب باللغة العربية الواضحة والمنظمة:
+1. استخرج إجابات الطالب الظاهرة في الصورة وقارنها بدقة بالإجابات الصحيحة المرفقة.
+2. صحح كل سؤال واذكر: (رقم/نص السؤال — إجابة الطالب — الإجابة الصحيحة — النتيجة ✅ أو ❌).
+3. احسب الدرجة النهائية (مثلاً: X من Y) والنسبة المئوية.
+4. قدّم ملاحظة تربوية مختصرة للمعلم حول نقاط الضعف.`;
+        } else if (imgObj) {
+            prompt = `أنت مساعد ذكي متخصص للمعلم في تصحيح الاختبارات بدقة.
+المعلم أرفق صورة ورقة اختبار فقط بدون نموذج إجابة مكتوب.
+المطلوب باللغة العربية الواضحة والمنظمة:
+1. اقرأ الأسئلة وإجابات الطالب المكتوبة أو المظللة في الصورة.
+2. صحح كل سؤال بناءً على المعرفة العلمية الصحيحة واذكر: (السؤال — إجابة الطالب — التصحيح ✅ أو ❌ — الإجابة الصحيحة إن أخطأ).
+3. احسب الدرجة التقديرية النهائية (X من Y) والنسبة المئوية.
+4. إذا كان أي خط غير واضح نبّه المعلم عليه بلطف.`;
+        } else {
+            prompt = `أنت مساعد تعليمي ذكي للمعلم في سنتر النجاح. أجب باحترافية ووضوح باللغة العربية على استفسار المعلم التالي:\n${userText}`;
+        }
+
+        parts.push({ text: prompt });
+        if (imgObj) {
+            parts.push({
+                inlineData: {
+                    mimeType: imgObj.mimeType,
+                    data: imgObj.base64
+                }
+            });
+        }
+
+        const contents = [...tpAiHistory.slice(-4), { role: "user", parts }];
+        const reply = await callGeminiApi(contents);
+
+        if (thinkingEl) thinkingEl.remove();
+        appendTpAiMessage("bot", reply);
+
+        tpAiHistory.push({ role: "user", parts: [{ text: userText || "[صورة ورقة اختبار]" }] });
+        tpAiHistory.push({ role: "model", parts: [{ text: reply }] });
+    } catch (err) {
+        if (thinkingEl) thinkingEl.remove();
+        appendTpAiMessage("bot", `⚠️ تعذر إتمام التصحيح حالياً: ${err.message}`);
+    } finally {
+        if (sendBtn) sendBtn.disabled = false;
+    }
+}
+
+/* ===================================================
+   إشعارات الأداء والغياب الشهري وتحليل الطلاب بالـ AI
+   =================================================== */
+function getMonthAnalysisData() {
+    const monthFilter = document.getElementById("tpMonthFilter")?.value || "";
+    const monthReports = monthFilter
+        ? teacherReports.filter(r => (extractYMTeacher(r.month) || r.month) === monthFilter)
+        : teacherReports;
+
+    const monthAtt = monthFilter
+        ? teacherAttendance.filter(a => (extractYMTeacher(a.date) || "") === monthFilter)
+        : teacherAttendance;
+
+    const studentMap = new Map();
+    const ensureEntry = (name) => {
+        const norm = normalizeAr(name);
+        if (!norm) return null;
+        if (!studentMap.has(norm)) {
+            studentMap.set(norm, {
+                studentName: name,
+                scores: [],
+                notes: [],
+                levels: [],
+                absentCount: 0,
+                presentCount: 0
+            });
+        }
+        return studentMap.get(norm);
+    };
+
+    monthReports.forEach(r => {
+        const entry = ensureEntry(r.studentName);
+        if (!entry) return;
+        const sc = parseFloat(r.score);
+        const mx = parseFloat(r.maxScore || 100);
+        if (!isNaN(sc) && !isNaN(mx) && mx > 0) {
+            entry.scores.push({ title: r.examTitle, pct: Math.round((sc / mx) * 100), raw: `${sc}/${mx}` });
+        }
+        if (r.level) entry.levels.push(r.level);
+        if (r.notes) entry.notes.push(r.notes);
+    });
+
+    monthAtt.forEach(a => {
+        const entry = ensureEntry(a.studentName);
+        if (!entry) return;
+        const st = (a.status || "").trim();
+        if (st.includes("غائب")) entry.absentCount++;
+        else entry.presentCount++;
+        if (a.note) entry.notes.push(a.note);
+    });
+
+    const alerts = [];
+    const weakNoteRegex = /(ضعيف|متأخر|لم يحل|اهمال|إهمال|يحتاج|ضعف|مقصّر|مقصر|تراجع)/i;
+    const absentNoteRegex = /(غياب|غائب|متغيب|لا يحضر|كثير الغياب)/i;
+
+    studentMap.forEach(st => {
+        const avgPct = st.scores.length
+            ? Math.round(st.scores.reduce((s, x) => s + x.pct, 0) / st.scores.length)
+            : null;
+        const notesJoined = st.notes.join(" | ");
+        const isLowScore = avgPct !== null && avgPct < 60;
+        const isWeakLevel = st.levels.some(l => l.includes("يحتاج متابعة") || l.includes("مقبول"));
+        const hasWeakNote = weakNoteRegex.test(notesJoined);
+        const isFrequentAbsent = st.absentCount >= 2 || absentNoteRegex.test(notesJoined);
+
+        if (isLowScore || isWeakLevel || hasWeakNote || isFrequentAbsent) {
+            const reasons = [];
+            if (isLowScore) reasons.push(`متوسط الدرجات منخفض (${avgPct}%)`);
+            else if (isWeakLevel) reasons.push(`تقييم المستوى يحتاج متابعة`);
+            if (hasWeakNote) reasons.push(`ملاحظة سلبية مسجلة`);
+            if (isFrequentAbsent) reasons.push(st.absentCount >= 2 ? `كثير الغياب (${st.absentCount} مرات)` : `إشارة غياب في الملاحظات`);
+
+            alerts.push({
+                studentName: st.studentName,
+                type: isFrequentAbsent && !(isLowScore || isWeakLevel || hasWeakNote) ? "absent" : "weak",
+                reasons,
+                avgPct,
+                absentCount: st.absentCount,
+                notes: notesJoined
+            });
+        }
+    });
+
+    return { monthFilter, alerts, studentMap, monthReports, monthAtt };
+}
+
+function updateTpNotificationBadge() {
+    const badge = document.getElementById("tpNotifBadge");
+    if (!badge) return;
+    const { alerts } = getMonthAnalysisData();
+    badge.textContent = alerts.length;
+    badge.classList.toggle("has-items", alerts.length > 0);
+}
+
+function openTpNotificationsModal() {
+    const modal = document.getElementById("tpNotifModal");
+    if (!modal) return;
+    const { monthFilter, alerts } = getMonthAnalysisData();
+    const labelEl = document.getElementById("tpNotifMonthLabel");
+    if (labelEl) {
+        labelEl.textContent = monthFilter ? `تحليل شهر: ${monthFilter}` : "تحليل كل الشهور المسجلة";
+    }
+
+    const listEl = document.getElementById("tpNotifAlertsList");
+    if (listEl) {
+        if (!alerts.length) {
+            listEl.innerHTML = `<div class="tp-alert-item"><span>✅ لا توجد تنبيهات ضعف مستوى أو غياب متكرر مسجلة في هذا الشهر حتى الآن. يمكنك الضغط على "تحليل شامل بالـ AI" لقراءة التقرير الكامل.</span></div>`;
+        } else {
+            listEl.innerHTML = alerts.map(a => `
+                <div class="tp-alert-item ${a.type === "absent" ? "is-absent" : "is-weak"}">
+                    <div>
+                        <div style="font-weight:800;font-size:14px;color:var(--tp-ink);">${escapeHtml(a.studentName)}</div>
+                        <div style="font-size:12.5px;color:var(--tp-muted);margin-top:4px;">${a.reasons.map(escapeHtml).join(" • ")}</div>
+                        ${a.notes ? `<div style="font-size:12px;color:var(--tp-ink);margin-top:4px;opacity:0.85;">ملاحظة: ${escapeHtml(a.notes)}</div>` : ""}
+                    </div>
+                    <span class="tp-score-pill" style="${a.type === "absent" ? "background:var(--tp-amber-soft);color:var(--tp-amber);" : "background:var(--tp-coral-soft);color:var(--tp-coral);"}">
+                        ${a.type === "absent" ? "غياب متكرر" : "يحتاج متابعة"}
+                    </span>
+                </div>
+            `).join("");
+        }
+    }
+
+    modal.classList.add("open");
+}
+
+function closeTpNotificationsModal() {
+    const modal = document.getElementById("tpNotifModal");
+    if (modal) modal.classList.remove("open");
+}
+
+async function runAiStudentPerformanceAnalysis() {
+    const btn = document.getElementById("tpRunAiNotifBtn");
+    const outBox = document.getElementById("tpAiPerformanceResult");
+    if (!outBox) return;
+
+    const { monthFilter, studentMap } = getMonthAnalysisData();
+    if (studentMap.size === 0) {
+        outBox.style.display = "block";
+        outBox.textContent = "لا توجد درجات أو سجلات حضور مسجلة لهذا الشهر لتحليلها بعد.";
+        return;
+    }
+
+    if (btn) btn.disabled = true;
+    outBox.style.display = "block";
+    outBox.textContent = "جاري تحليل درجات وملاحظات وغياب الطلاب بالذكاء الاصطناعي... ⏳";
+
+    try {
+        const summaryLines = [];
+        studentMap.forEach(st => {
+            const scoresTxt = st.scores.map(s => `${s.title}: ${s.raw} (${s.pct}%)`).join("، ") || "لا توجد درجات";
+            const notesTxt = st.notes.join(" / ") || "لا توجد ملاحظات";
+            summaryLines.push(`- ${st.studentName} | الدرجات: ${scoresTxt} | المستوى: ${st.levels.join("، ") || "غير محدد"} | الحضور: ${st.presentCount} | الغياب: ${st.absentCount} | الملاحظات: ${notesTxt}`);
+        });
+
+        const prompt = `أنت مستشار تربوي ذكي للمعلم أ/ ${currentTeacherAccount?.teacherName || ""} في سنتر النجاح.
+فيما يلي بيانات الطلاب لشهر (${monthFilter || "كل الشهور"}) شاملة الدرجات والملاحظات وسجل الغياب:
+${summaryLines.slice(0, 60).join("\n")}
+
+المطلوب تقرير تحليلي عملي ومختصر باللغة العربية يتضمن:
+1. قائمة الطلاب الضعاف دراسياً أو المتراجعين (مع ذكر السبب من الدرجات والملاحظات).
+2. قائمة الطلاب كثيري الغياب أو غير المنتظمين.
+3. توصيات سريعة وعملية للمعلم للتعامل مع هؤلاء الطلاب وإشراك ولي الأمر.`;
+
+        const analysis = await callGeminiApi([{ role: "user", parts: [{ text: prompt }] }]);
+        outBox.textContent = analysis;
+    } catch (err) {
+        outBox.textContent = `⚠️ تعذر تشغيل التحليل الذكي: ${err.message}`;
+    } finally {
+        if (btn) btn.disabled = false;
+    }
+}

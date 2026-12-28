@@ -328,6 +328,8 @@
             padding: 18px;
             box-shadow: var(--tp-shadow);
             min-width: 0;
+            display: flex;
+            flex-direction: column;
         }
 
         .tp-panel-title {
@@ -344,8 +346,30 @@
             display: flex;
             flex-direction: column;
             gap: 8px;
-            max-height: 440px;
+            flex: 1;
+            min-height: 260px;
+            max-height: 610px;
             overflow-y: auto;
+            padding-left: 4px;
+            scrollbar-width: thin;
+            scrollbar-color: var(--tp-border) transparent;
+        }
+
+        .tp-students-list::-webkit-scrollbar {
+            width: 6px;
+        }
+        .tp-students-list::-webkit-scrollbar-track {
+            background: transparent;
+        }
+        .tp-students-list::-webkit-scrollbar-thumb {
+            background: var(--tp-border);
+            border-radius: 999px;
+        }
+
+        @media (max-width: 900px) {
+            .tp-students-list {
+                max-height: 380px;
+            }
         }
 
         .tp-student-row {
@@ -447,6 +471,388 @@
                 justify-content: space-between;
             }
         }
+
+        /* ── زر الإشعارات الذكية في الشريط العلوي ── */
+        .tp-notif-btn {
+            position: relative;
+        }
+        .tp-notif-badge {
+            position: absolute;
+            top: -5px;
+            left: -5px;
+            min-width: 19px;
+            height: 19px;
+            padding: 0 5px;
+            border-radius: 999px;
+            background: #dc2626;
+            color: #ffffff;
+            font-size: 11px;
+            font-weight: 800;
+            display: none;
+            align-items: center;
+            justify-content: center;
+            border: 2px solid var(--tp-surface);
+        }
+        .tp-notif-badge.has-items {
+            display: inline-flex;
+        }
+
+        /* ── نافذة الإشعارات وتحليل الأداء بالذكاء الاصطناعي ── */
+        .tp-notif-overlay {
+            position: fixed;
+            inset: 0;
+            background: rgba(11, 18, 32, 0.58);
+            backdrop-filter: blur(4px);
+            z-index: 9500;
+            display: none;
+            align-items: center;
+            justify-content: center;
+            padding: 16px;
+        }
+        .tp-notif-overlay.open {
+            display: flex;
+        }
+        .tp-notif-modal {
+            width: 100%;
+            max-width: 660px;
+            max-height: 86vh;
+            background: var(--tp-surface);
+            border: 1px solid var(--tp-border);
+            border-radius: 14px;
+            box-shadow: 0 20px 50px rgba(16, 42, 86, 0.24);
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+        .tp-notif-head {
+            padding: 16px 20px;
+            border-bottom: 1px solid var(--tp-border);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+            background: var(--tp-soft);
+        }
+        .tp-notif-head h3 {
+            margin: 0;
+            font-size: 16px;
+            font-weight: 800;
+            color: var(--tp-ink);
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        .tp-notif-body {
+            padding: 18px 20px;
+            overflow-y: auto;
+            display: flex;
+            flex-direction: column;
+            gap: 14px;
+        }
+        .tp-alert-item {
+            padding: 12px 14px;
+            border-radius: 10px;
+            border: 1px solid var(--tp-border);
+            background: var(--tp-bg);
+            display: flex;
+            align-items: flex-start;
+            justify-content: space-between;
+            gap: 12px;
+        }
+        .tp-alert-item.is-weak {
+            border-right: 4px solid #dc2626;
+        }
+        .tp-alert-item.is-absent {
+            border-right: 4px solid #d97706;
+        }
+        .tp-ai-analysis-box {
+            padding: 14px 16px;
+            border-radius: 10px;
+            border: 1px solid var(--tp-border);
+            background: var(--tp-soft);
+            font-size: 13.5px;
+            line-height: 1.75;
+            white-space: pre-wrap;
+            color: var(--tp-ink);
+        }
+
+        /* ── أيقونة المخ العائمة + الروبوت + صندوق الشات ── */
+        .tp-ai-brain-fab {
+            position: fixed;
+            bottom: 22px;
+            left: 22px;
+            z-index: 9000;
+            width: 64px;
+            height: 64px;
+            border-radius: 50%;
+            background: var(--tp-surface);
+            border: 2px solid #1769D2;
+            box-shadow: 0 10px 26px rgba(16, 42, 86, 0.22);
+            cursor: pointer;
+            padding: 9px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: transform 0.2s ease, box-shadow 0.2s ease;
+        }
+        .tp-ai-brain-fab:hover {
+            transform: translateY(-3px) scale(1.04);
+            box-shadow: 0 14px 32px rgba(23, 105, 210, 0.34);
+        }
+        .tp-ai-brain-fab img {
+            width: 100%;
+            height: 100%;
+            object-fit: contain;
+        }
+
+        .tp-ai-assistant-wrap {
+            position: fixed;
+            bottom: 96px;
+            left: 22px;
+            z-index: 9100;
+            display: none;
+            align-items: flex-end;
+            gap: 12px;
+            max-width: calc(100vw - 32px);
+        }
+        .tp-ai-assistant-wrap.open {
+            display: flex;
+            animation: tpPopIn 0.24s cubic-bezier(0.16, 1, 0.3, 1);
+        }
+        @keyframes tpPopIn {
+            from { opacity: 0; transform: translateY(12px) scale(0.97); }
+            to { opacity: 1; transform: translateY(0) scale(1); }
+        }
+
+        .tp-ai-robot-stage {
+            width: 112px;
+            flex-shrink: 0;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 6px;
+            pointer-events: none;
+        }
+        .tp-ai-robot-stage img {
+            width: 108px;
+            height: 108px;
+            object-fit: contain;
+            border-radius: 16px;
+            background: #ffffff;
+            padding: 6px;
+            border: 1.5px solid var(--tp-border);
+            box-shadow: 0 10px 24px rgba(16, 42, 86, 0.18);
+            animation: tpRobotFloat 3s ease-in-out infinite;
+        }
+        @keyframes tpRobotFloat {
+            0%, 100% { transform: translateY(0); }
+            50% { transform: translateY(-6px); }
+        }
+        .tp-ai-robot-tag {
+            font-size: 11px;
+            font-weight: 800;
+            padding: 3px 9px;
+            border-radius: 999px;
+            background: #102A56;
+            color: #ffffff;
+            box-shadow: 0 4px 10px rgba(16, 42, 86, 0.2);
+        }
+
+        .tp-ai-chat-box {
+            width: 390px;
+            max-width: calc(100vw - 32px);
+            height: 520px;
+            max-height: calc(100vh - 130px);
+            background: var(--tp-surface);
+            border: 1px solid var(--tp-border);
+            border-radius: 14px;
+            box-shadow: 0 20px 48px rgba(16, 42, 86, 0.26);
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+        .tp-ai-chat-head {
+            padding: 12px 14px;
+            background: #102A56;
+            color: #ffffff;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+        }
+        .tp-ai-chat-head-title {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-weight: 800;
+            font-size: 13.5px;
+        }
+        .tp-ai-chat-head-actions {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+        .tp-ai-chat-head button {
+            background: rgba(255, 255, 255, 0.14);
+            color: #ffffff;
+            border: none;
+            border-radius: 8px;
+            width: 30px;
+            height: 30px;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+        }
+        .tp-ai-chat-head button:hover {
+            background: rgba(255, 255, 255, 0.26);
+        }
+
+        .tp-ai-chat-messages {
+            flex: 1;
+            padding: 14px;
+            overflow-y: auto;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            background: var(--tp-bg);
+        }
+        .tp-ai-msg {
+            max-width: 90%;
+            padding: 10px 13px;
+            border-radius: 12px;
+            font-size: 13px;
+            line-height: 1.65;
+            white-space: pre-wrap;
+            word-break: break-word;
+        }
+        .tp-ai-msg.bot {
+            align-self: flex-start;
+            background: var(--tp-surface);
+            color: var(--tp-ink);
+            border: 1px solid var(--tp-border);
+        }
+        .tp-ai-msg.user {
+            align-self: flex-end;
+            background: #1769D2;
+            color: #ffffff;
+        }
+        .tp-ai-msg img.tp-ai-msg-img {
+            display: block;
+            max-width: 100%;
+            max-height: 160px;
+            border-radius: 8px;
+            margin-bottom: 6px;
+            border: 1px solid rgba(255, 255, 255, 0.25);
+        }
+
+        .tp-ai-image-preview {
+            padding: 8px 12px;
+            border-top: 1px solid var(--tp-border);
+            background: var(--tp-soft);
+            display: none;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+        }
+        .tp-ai-image-preview.active {
+            display: flex;
+        }
+        .tp-ai-image-preview img {
+            width: 44px;
+            height: 44px;
+            object-fit: cover;
+            border-radius: 8px;
+            border: 1px solid var(--tp-border);
+        }
+
+        .tp-ai-chat-composer {
+            padding: 10px 12px;
+            border-top: 1px solid var(--tp-border);
+            background: var(--tp-surface);
+            display: flex;
+            align-items: flex-end;
+            gap: 8px;
+        }
+        .tp-ai-upload-btn {
+            width: 40px;
+            height: 40px;
+            border-radius: 10px;
+            border: 1.5px solid var(--tp-border);
+            background: var(--tp-soft);
+            color: #1769D2;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+            font-size: 16px;
+        }
+        .tp-ai-upload-btn:hover {
+            border-color: #1769D2;
+        }
+        .tp-ai-chat-composer textarea {
+            flex: 1;
+            min-height: 40px;
+            max-height: 96px;
+            resize: none;
+            padding: 9px 11px;
+            border-radius: 10px;
+            border: 1.5px solid var(--tp-border);
+            background: var(--tp-bg);
+            color: var(--tp-ink);
+            font-family: inherit;
+            font-size: 13px;
+            line-height: 1.45;
+        }
+        .tp-ai-send-btn {
+            width: 40px;
+            height: 40px;
+            border-radius: 10px;
+            border: none;
+            background: #1769D2;
+            color: #ffffff;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+            font-size: 15px;
+        }
+        .tp-ai-send-btn:disabled {
+            opacity: 0.55;
+            cursor: not-allowed;
+        }
+
+        @media (max-width: 640px) {
+            .tp-ai-assistant-wrap {
+                left: 12px;
+                right: 12px;
+                bottom: 84px;
+                flex-direction: column;
+                align-items: stretch;
+            }
+            .tp-ai-robot-stage {
+                width: 100%;
+                flex-direction: row;
+                justify-content: flex-start;
+                gap: 10px;
+            }
+            .tp-ai-robot-stage img {
+                width: 54px;
+                height: 54px;
+            }
+            .tp-ai-chat-box {
+                width: 100%;
+                height: 62vh;
+            }
+            .tp-ai-brain-fab {
+                bottom: 14px;
+                left: 14px;
+                width: 56px;
+                height: 56px;
+            }
+        }
     </style>
 </head>
 <body>
@@ -503,6 +909,10 @@
             <div class="tp-top-actions">
                 <input type="month" id="tpMonthFilter" onchange="renderTeacherWorkspace()" style="padding: 8px 12px; border-radius: 10px; border: 1.5px solid var(--tp-border); background: var(--tp-soft); color: var(--tp-ink); font-family: inherit; font-weight: 800;">
                 <button type="button" class="tp-btn tp-btn-ghost" onclick="showAllTeacherMonths()" title="عرض تقارير كل الشهور">كل الشهور</button>
+                <button type="button" id="tpNotifBtn" class="tp-btn tp-btn-ghost tp-notif-btn" onclick="openTpNotificationsModal()" title="إشعارات وتحليل أداء الطلاب بالـ AI">
+                    <i class="fa-solid fa-bell"></i>
+                    <span id="tpNotifBadge" class="tp-notif-badge">0</span>
+                </button>
                 <button type="button" class="tp-btn tp-btn-ghost" onclick="refreshTeacherData()" title="تحديث البيانات">
                     <i class="fa-solid fa-rotate"></i>
                 </button>
@@ -710,8 +1120,75 @@
                 </table>
             </div>
         </div>
+
+        <!-- أيقونة المخ AI العائمة -->
+        <button type="button" id="tpAiBrainFab" class="tp-ai-brain-fab" onclick="toggleTpAiAssistant()" title="تصحيح الاختبارات بالذكاء الاصطناعي">
+            <img src="ai-brain.png" alt="مساعد AI لتصحيح الاختبارات">
+        </button>
+
+        <!-- الروبوت + صندوق الشات الذكي -->
+        <div id="tpAiAssistantWrap" class="tp-ai-assistant-wrap" aria-hidden="true">
+            <div class="tp-ai-robot-stage">
+                <img src="ai-robot.png" alt="المساعد الآلي الذكي">
+                <span class="tp-ai-robot-tag">مساعد التصحيح AI</span>
+            </div>
+            <div class="tp-ai-chat-box">
+                <div class="tp-ai-chat-head">
+                    <div class="tp-ai-chat-head-title">
+                        <i class="fa-solid fa-brain"></i>
+                        <span>تصحيح الاختبارات بالـ AI</span>
+                    </div>
+                    <div class="tp-ai-chat-head-actions">
+                        <button type="button" onclick="clearTpAiChat()" title="مسح المحادثة"><i class="fa-solid fa-trash-can"></i></button>
+                        <button type="button" onclick="toggleTpAiAssistant(false)" title="إغلاق"><i class="fa-solid fa-xmark"></i></button>
+                    </div>
+                </div>
+                <div id="tpAiChatMessages" class="tp-ai-chat-messages">
+                    <div class="tp-ai-msg bot">أهلاً بك يا أستاذ 👋انا مساعدك الذكي للسنتر . 
+ارفع صورة ورقة الاختبار من أيقونة الصورة بالأسفل، ويمكنك كتابة الإجابات الصحيحة (أو إرسال الصورة فقط) وسأقوم بتصحيحها وحساب الدرجة فوراً!</div>
+                </div>
+                <div id="tpAiImagePreviewWrap" class="tp-ai-image-preview">
+                    <div style="display:flex;align-items:center;gap:8px;min-width:0;">
+                        <img id="tpAiImagePreviewImg" src="" alt="معاينة الصورة">
+                        <span id="tpAiImageName" style="font-size:12px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">صورة الاختبار</span>
+                    </div>
+                    <button type="button" class="tp-btn tp-btn-ghost" onclick="clearTpAiSelectedImage()" style="padding:4px 8px;font-size:12px;"><i class="fa-solid fa-xmark"></i></button>
+                </div>
+                <div class="tp-ai-chat-composer">
+                    <input type="file" id="tpAiImageInput" accept="image/*" style="display:none;" onchange="onTpAiImageSelected(event)">
+                    <button type="button" class="tp-ai-upload-btn" onclick="document.getElementById('tpAiImageInput').click()" title="رفع صورة الاختبار">
+                        <i class="fa-solid fa-image"></i>
+                    </button>
+                    <textarea id="tpAiChatInput" rows="1" placeholder="اكتب الإجابات الصحيحة أو اتركه فارغاً للصورة فقط..." onkeydown="if(event.key==='Enter' && !event.shiftKey){ event.preventDefault(); sendTpAiChatMessage(); }"></textarea>
+                    <button type="button" id="tpAiSendBtn" class="tp-ai-send-btn" onclick="sendTpAiChatMessage()" title="إرسال للتصحيح">
+                        <i class="fa-solid fa-paper-plane"></i>
+                    </button>
+                </div>
+            </div>
+        </div>
     </div>
 
-    <script src="teacher-portal.js?v=20261227_4"></script>
+    <!-- نافذة الإشعارات الذكية وتحليل أداء الطلاب الشهري -->
+    <div id="tpNotifModal" class="tp-notif-overlay" onclick="if(event.target===this) closeTpNotificationsModal()">
+        <div class="tp-notif-modal">
+            <div class="tp-notif-head">
+                <h3><i class="fa-solid fa-bell" style="color:#1769D2;"></i> إشعارات الأداء والغياب الشهري (AI)</h3>
+                <button type="button" class="tp-btn tp-btn-ghost" onclick="closeTpNotificationsModal()" style="padding:6px 10px;"><i class="fa-solid fa-xmark"></i></button>
+            </div>
+            <div class="tp-notif-body">
+                <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;">
+                    <span id="tpNotifMonthLabel" style="font-size:13px;font-weight:700;color:var(--tp-muted);">تحليل الشهر المحدد</span>
+                    <button type="button" id="tpRunAiNotifBtn" class="tp-btn tp-btn-primary" onclick="runAiStudentPerformanceAnalysis()" style="padding:8px 14px;font-size:13px;">
+                        <i class="fa-solid fa-wand-magic-sparkles"></i>
+                        <span>تحليل شامل بالـ AI</span>
+                    </button>
+                </div>
+                <div id="tpNotifAlertsList" style="display:flex;flex-direction:column;gap:8px;"></div>
+                <div id="tpAiPerformanceResult" class="tp-ai-analysis-box" style="display:none;"></div>
+            </div>
+        </div>
+    </div>
+
+    <script src="teacher-portal.js?v=20261228_1"></script>
 </body>
 </html>
