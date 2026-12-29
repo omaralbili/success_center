@@ -1121,29 +1121,23 @@ function printTeacherStatement(teacherName) {
     const catLabel = (catSel && catSel.value) ? catSel.options[catSel.selectedIndex].text : "كل الفئات";
     const printDate = new Date().toLocaleDateString("ar-EG", { year: "numeric", month: "long", day: "numeric" });
 
-    const win = window.open("", "_blank", "width=760,height=680");
-    if (!win) {
-        showToast("يرجى السماح بالنوافذ المنبثقة لطباعة المخالصة.", "warning");
-        return;
-    }
-
-    win.document.write(`<!DOCTYPE html>
+    const statementHtml = `<!DOCTYPE html>
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="UTF-8">
 <title>كشف حساب - أ/ ${row.teacherName}</title>
 <style>
-  body { font-family: 'Cairo', 'Segoe UI', Tahoma, sans-serif; padding: 30px; color: #0f172a; background: #fff; }
-  .box { border: 2px solid #cbd5e1; border-radius: 14px; padding: 28px; max-width: 660px; margin: auto; }
+  body { font-family: 'IBM Plex Sans Arabic', 'Cairo', 'Segoe UI', Tahoma, sans-serif; padding: 30px; color: #0f172a; background: #fff; margin: 0; }
+  .box { border: 2px solid #cbd5e1; border-radius: 12px; padding: 28px; max-width: 660px; margin: auto; }
   .head { display: flex; justify-content: space-between; align-items: center; border-bottom: 2px solid #e2e8f0; padding-bottom: 14px; margin-bottom: 20px; }
-  .head h1 { margin: 0; font-size: 22px; color: #1e3a8a; }
+  .head h1 { margin: 0; font-size: 22px; color: #102A56; }
   .meta { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; background: #f8fafc; padding: 14px; border-radius: 10px; margin-bottom: 20px; font-size: 14px; }
   table { width: 100%; border-collapse: collapse; margin-bottom: 24px; }
   th, td { border: 1px solid #cbd5e1; padding: 12px; text-align: center; font-size: 14.5px; }
   th { background: #f1f5f9; font-weight: 800; }
   .net { background: #ecfdf5; color: #059669; font-weight: 900; font-size: 17px; }
   .sigs { display: flex; justify-content: space-between; margin-top: 40px; font-weight: 700; font-size: 14px; }
-  @media print { button { display: none; } }
+  @media print { body { padding: 12px; } }
 </style>
 </head>
 <body>
@@ -1183,13 +1177,31 @@ function printTeacherStatement(teacherName) {
       <div>توقيع الإدارة: ..............................</div>
       <div>توقيع المعلم بالاستلام: ..............................</div>
     </div>
-    <div style="text-align:center;margin-top:24px;">
-      <button onclick="window.print()" style="padding:10px 24px;background:#4f46e5;color:#fff;border:none;border-radius:8px;font-size:14px;font-weight:700;cursor:pointer;">طباعة الكشف</button>
-    </div>
   </div>
 </body>
-</html>`);
-    win.document.close();
+</html>`;
+
+    const oldFrame = document.getElementById("statementPrintFrame");
+    if (oldFrame) oldFrame.remove();
+
+    const frame = document.createElement("iframe");
+    frame.id = "statementPrintFrame";
+    frame.style.cssText = "position:fixed;right:0;bottom:0;width:0;height:0;border:0;visibility:hidden;";
+    document.body.appendChild(frame);
+
+    const doc = frame.contentWindow ? frame.contentWindow.document : frame.contentDocument;
+    doc.open();
+    doc.write(statementHtml);
+    doc.close();
+
+    setTimeout(() => {
+        try {
+            frame.contentWindow.focus();
+            frame.contentWindow.print();
+        } catch (_) {
+            showToast("تعذر فتح نافذة الطباعة في هذا المتصفح.", "warning");
+        }
+    }, 180);
 }
 
 /* ===================================================
