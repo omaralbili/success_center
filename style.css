@@ -4178,6 +4178,40 @@ button.btn-danger:hover {
         }
     }
 
+    /* ── توحيد لون الأيقونات عبر النظام بهوية الأزرق والأبيض ── */
+    .section h2 i,
+    .section h3 i,
+    label i,
+    .modal-card h2 i,
+    .modal-card h3 i,
+    .enterprise-nav-link:not(.active) i,
+    .sc-highlight-row i,
+    .kpi-card i,
+    .kpi-card-rep i,
+    .widget-card h3 i {
+        color: #1769D2 !important;
+    }
+
+    [data-theme="dark"] .section h2 i,
+    [data-theme="dark"] .section h3 i,
+    [data-theme="dark"] label i,
+    [data-theme="dark"] .modal-card h2 i,
+    [data-theme="dark"] .modal-card h3 i,
+    [data-theme="dark"] .enterprise-nav-link:not(.active) i,
+    [data-theme="dark"] .sc-highlight-row i,
+    [data-theme="dark"] .kpi-card i,
+    [data-theme="dark"] .kpi-card-rep i,
+    [data-theme="dark"] .widget-card h3 i {
+        color: #4A9AFF !important;
+    }
+
+    /* ── تباعد زر إخفاء/إظهار الأرقام عن زر القائمة في الشاشات الصغيرة ── */
+    @media (max-width: 900px) {
+        #privacyMaskToggleBtn {
+            margin-top: 10px !important;
+        }
+    }
+
     @media (prefers-reduced-motion: reduce) {
         *, *::before, *::after {
             animation-duration: 0.01ms !important;
