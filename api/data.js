@@ -30,12 +30,23 @@ function checkRateLimit(ip) {
 function getTargetUrl(target) {
     const map = {
         main: process.env.GAS_MAIN_URL,
+        pending: process.env.GAS_PENDING_URL,
         students: process.env.GAS_STUDENTS_URL,
         attendance: process.env.GAS_ATTENDANCE_URL,
-        teachers: process.env.GAS_TEACHERS_URL
+        teachers: process.env.GAS_TEACHERS_URL,
+        expenses: process.env.GAS_EXPENSES_URL
     };
     return (map[target] || "").trim();
 }
+
+const ALLOWED_ACTIONS = {
+    main: ["getTransactions", "getSettings", "getTeachers", "getTeacherAccounts", "addTeacher", "deleteTeacher", "addTransaction", "addTransactionsBulk", "deleteTransaction", "saveSettings", "clearDues", "confirmPendingTransaction"],
+    pending: ["getPendingTransactions", "addPendingTransaction", "removePendingTransaction", "rejectPendingTransaction"],
+    students: ["getStudents", "addStudent", "updateStudent", "deleteStudent"],
+    attendance: ["getAttendance", "addAttendance", "updateAttendance", "deleteAttendance"],
+    teachers: ["getTeacherAccounts", "createTeacherAccount", "deleteTeacherAccount", "teacherLogin", "getStudentReports", "saveStudentReport", "deleteStudentReport"],
+    expenses: ["getExpenses", "addExpense", "updateExpense", "deleteExpense"]
+};
 
 function isOriginAllowed(req) {
     const origin = (req.headers.origin || "").toLowerCase();
@@ -94,6 +105,11 @@ export default async function handler(req, res) {
 
         if (req.method === "POST") {
             const body = typeof req.body === "string" ? JSON.parse(req.body) : { ...(req.body || {}) };
+            const action = String(body.action || "").trim();
+            const allowedList = ALLOWED_ACTIONS[target] || [];
+            if (!action || !allowedList.includes(action)) {
+                return res.status(403).json({ status: "error", message: "إجراء غير مسموح به." });
+            }
             delete body.target;
             body.token = token;
 

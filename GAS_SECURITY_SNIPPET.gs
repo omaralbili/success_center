@@ -1,24 +1,27 @@
 /**
  * ==============================================================================
- * كود الحماية بالتوكن السري لجميع مشاريع Google Apps Script (الـ 4 Web Apps)
+ * كود الحماية بالتوكن السري لجميع مشاريع Google Apps Script (الـ 6 Web Apps!)
+ * 1. main (الرئيسية)
+ * 2. pending (العمليات المعلقة)
+ * 3. students (قاعدة الطلاب)
+ * 4. teachers (بوابة المعلمين)
+ * 5. attendance (الحضور والغياب)
+ * 6. expenses (المصروفات)
  * ==============================================================================
- * خطوات التفعيل الآمن (بالترتيب حتى لا يتوقف الموقع):
- * 1. في كل مشروع Apps Script:
- *    Project Settings (الترس) -> Script Properties -> Add script property
- *    - Property: API_TOKEN
- *    - Value:    نفس القيمة السرية التي ستضعها في Vercel كـ APPS_SCRIPT_TOKEN
- * 2. الصق هذا الكود في كل مشروع (من غير تفعيل أولاً: ENFORCE_API_TOKEN = false).
- * 3. أضف المتغيرات في Vercel (Settings -> Environments -> Production):
- *    - APPS_SCRIPT_TOKEN = نفس القيمة السرية
- *    - GAS_MAIN_URL       = رابط Web App الرئيسي
- *    - GAS_STUDENTS_URL   = رابط Web App الطلاب
- *    - GAS_ATTENDANCE_URL = رابط Web App الحضور
- *    - GAS_TEACHERS_URL   = رابط Web App المعلمين
- * 4. ارفع التحديث على GitHub / Vercel وتأكد أن كل الصفحات تعمل.
- * 5. بعد التأكد: غيّر ENFORCE_API_TOKEN إلى true في كل مشروع وأعد النشر (New version).
  */
 
-var ENFORCE_API_TOKEN = false; // اجعلها true بعد ربط الواجهة بـ /api/data
+var ENFORCE_API_TOKEN = true; // مفعّل لإغلاق جميع الدوال أمام أي طلب بدون توكن
+
+function constantTimeEquals_(a, b) {
+    a = String(a || "");
+    b = String(b || "");
+    if (a.length !== b.length) return false;
+    var diff = 0;
+    for (var i = 0; i < a.length; i++) {
+        diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
+    }
+    return diff === 0;
+}
 
 function verifyApiToken_(e, body) {
     if (!ENFORCE_API_TOKEN) return true;
@@ -32,26 +35,20 @@ function verifyApiToken_(e, body) {
         received = String(e.parameter.token).trim();
     }
 
-    return received === expected;
+    return constantTimeEquals_(received, expected);
 }
 
 function unauthorizedResponse_() {
     return ContentService
-        .createTextOutput(JSON.stringify({ status: "error", message: "Unauthorized: invalid API token" }))
+        .createTextOutput(JSON.stringify({ status: "error", error: "unauthorized" }))
         .setMimeType(ContentService.MimeType.JSON);
 }
 
 /*
-مثال الاستخدام داخل doGet(e):
-function doGet(e) {
+أول سطر داخل doGet(e):
     if (!verifyApiToken_(e, null)) return unauthorizedResponse_();
-    ... باقي الكود ...
-}
 
-مثال الاستخدام داخل doPost(e):
-function doPost(e) {
+أول سطر داخل doPost(e):
     var data = JSON.parse((e && e.postData && e.postData.contents) || "{}");
     if (!verifyApiToken_(e, data)) return unauthorizedResponse_();
-    ... باقي الكود ...
-}
 */
