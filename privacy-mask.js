@@ -153,7 +153,7 @@
         btn.type = "button";
         btn.className = "hide-on-print";
         btn.onclick = toggleFinancialPrivacy;
-        btn.style.cssText = "width:auto !important;min-height:auto !important;margin:0 !important;flex-shrink:0;display:inline-flex;align-items:center;gap:6px;padding:6px 12px;border-radius:8px;border:1px solid;font-family:inherit;font-size:12.5px;font-weight:800;cursor:pointer;white-space:nowrap;";
+        btn.style.cssText = "width:auto !important;min-height:auto !important;flex-shrink:0;display:inline-flex;align-items:center;gap:6px;padding:6px 12px;border-radius:8px;border:1px solid;font-family:inherit;font-size:12.5px;font-weight:800;cursor:pointer;white-space:nowrap;";
 
         nav.appendChild(btn);
         updateEyeButtonUI();

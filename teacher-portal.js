@@ -94,12 +94,46 @@ function saveTpLoginGuard(state) {
     try { localStorage.setItem(TP_LOGIN_GUARD_KEY, JSON.stringify(state)); } catch (_) {}
 }
 
+let tpLockoutInterval = null;
+function startTpLockoutTimer(lockedUntil) {
+    if (tpLockoutInterval) clearInterval(tpLockoutInterval);
+    const btn = document.getElementById("tpLoginBtn");
+    const form = btn ? btn.closest("form") : document.querySelector("#teacherLoginView form");
+    if (!form) return;
+
+    let box = document.getElementById("tpLoginLockoutBox");
+    if (!box) {
+        box = document.createElement("div");
+        box.id = "tpLoginLockoutBox";
+        box.style.cssText = "margin:10px 0;padding:10px 12px;border-radius:10px;background:#fef2f2;border:1px solid #fecaca;color:#b91c1c;font-size:13px;font-weight:700;text-align:center;";
+        if (btn && btn.parentNode) btn.parentNode.insertBefore(box, btn);
+        else form.appendChild(box);
+    }
+
+    const tick = () => {
+        const remaining = Math.ceil((lockedUntil - Date.now()) / 1000);
+        if (remaining <= 0) {
+            clearInterval(tpLockoutInterval);
+            tpLockoutInterval = null;
+            box.style.display = "none";
+            if (btn) btn.disabled = false;
+            return;
+        }
+        box.style.display = "block";
+        box.textContent = `⛔ تم تجاوز 5 محاولات خاطئة — يرجى الانتظار ${remaining} ثانية قبل المحاولة مجدداً.`;
+        if (btn) btn.disabled = true;
+    };
+    tick();
+    tpLockoutInterval = setInterval(tick, 1000);
+}
+
 async function handleTeacherLogin(e) {
     e.preventDefault();
 
     const guard = getTpLoginGuard();
     if (guard.lockedUntil && Date.now() < guard.lockedUntil) {
         const secs = Math.ceil((guard.lockedUntil - Date.now()) / 1000);
+        startTpLockoutTimer(guard.lockedUntil);
         showTpToast(`⛔ تم قفل الدخول مؤقتاً لكثرة المحاولات الخاطئة. انتظر ${secs} ثانية.`, "danger");
         return;
     }
@@ -145,11 +179,12 @@ async function handleTeacherLogin(e) {
             showTpToast(`مرحباً أ/ ${data.account.teacherName}`, "success");
         } else {
             const nextFails = (guard.fails || 0) + 1;
-            const lockedUntil = nextFails >= 5 ? (Date.now() + 60000) : 0;
+            const lockedUntil = nextFails >= 5 ? (Date.now() + 30000) : 0;
             saveTpLoginGuard({ fails: lockedUntil ? 0 : nextFails, lockedUntil });
+            if (lockedUntil) startTpLockoutTimer(lockedUntil);
             if (passEl) passEl.value = "";
             showTpToast(lockedUntil
-                ? "⛔ تم تجاوز 5 محاولات خاطئة! تم قفل الدخول لمدة 60 ثانية."
+                ? "⛔ تم تجاوز 5 محاولات خاطئة! تم قفل الدخول لمدة 30 ثانية."
                 : ((data && data.message) || "بيانات الدخول غير صحيحة."), "danger");
         }
     } catch (err) {

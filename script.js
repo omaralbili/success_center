@@ -459,6 +459,40 @@ function saveAdminLoginGuard(state) {
     try { localStorage.setItem(ADMIN_LOCKOUT_KEY, JSON.stringify(state)); } catch (_) {}
 }
 
+let adminLockoutInterval = null;
+function startAdminLockoutTimer(lockedUntil) {
+    if (adminLockoutInterval) clearInterval(adminLockoutInterval);
+    const modalCard = document.getElementById("adminModalCard");
+    if (!modalCard) return;
+
+    let box = document.getElementById("adminLoginLockoutBox");
+    if (!box) {
+        box = document.createElement("div");
+        box.id = "adminLoginLockoutBox";
+        box.style.cssText = "margin:10px 0;padding:10px 12px;border-radius:10px;background:#fef2f2;border:1px solid #fecaca;color:#b91c1c;font-size:13px;font-weight:700;text-align:center;";
+        const btn = modalCard.querySelector('button[type="submit"], .btn-admin, .btn-indigo, .btn-primary');
+        if (btn && btn.parentNode) btn.parentNode.insertBefore(box, btn);
+        else modalCard.appendChild(box);
+    }
+
+    const submitBtn = modalCard.querySelector('button[type="submit"], .btn-admin, .btn-indigo, .btn-primary');
+    const tick = () => {
+        const remaining = Math.ceil((lockedUntil - Date.now()) / 1000);
+        if (remaining <= 0) {
+            clearInterval(adminLockoutInterval);
+            adminLockoutInterval = null;
+            box.style.display = "none";
+            if (submitBtn) submitBtn.disabled = false;
+            return;
+        }
+        box.style.display = "block";
+        box.textContent = `⛔ تم تجاوز 5 محاولات خاطئة — يرجى الانتظار ${remaining} ثانية قبل المحاولة مجدداً.`;
+        if (submitBtn) submitBtn.disabled = true;
+    };
+    tick();
+    adminLockoutInterval = setInterval(tick, 1000);
+}
+
 async function handleAdminLogin(event) {
     if (event) event.preventDefault();
 
@@ -515,8 +549,9 @@ async function handleAdminLogin(event) {
         showToast(remember14 ? `تم تسجيل الدخول بنجاح كـ ${roleTitle}! سيتم تذكرك لمدة 14 يوم.` : `تم تسجيل الدخول بنجاح! مرحباً بـ ${roleTitle}.`, "success");
     } else {
         const nextFails = (guard.fails || 0) + 1;
-        const lockedUntil = nextFails >= 5 ? (Date.now() + 60000) : 0;
+        const lockedUntil = nextFails >= 5 ? (Date.now() + 30000) : 0;
         saveAdminLoginGuard({ fails: lockedUntil ? 0 : nextFails, lockedUntil });
+        if (lockedUntil) startAdminLockoutTimer(lockedUntil);
 
         const modalCard = document.getElementById('adminModalCard');
         if (modalCard) {
@@ -525,7 +560,7 @@ async function handleAdminLogin(event) {
             modalCard.classList.add('shake');
         }
         showToast(lockedUntil
-            ? "⛔ تم تجاوز 5 محاولات خاطئة! تم حظر الدخول لمدة 60 ثانية."
+            ? "⛔ تم تجاوز 5 محاولات خاطئة! تم حظر الدخول لمدة 30 ثانية."
             : `خطأ: اسم المستخدم أو كلمة المرور غير صحيحة! (المتبقي ${5 - nextFails} محاولات)`, "danger");
         if (pwdInput) {
             pwdInput.value = '';
