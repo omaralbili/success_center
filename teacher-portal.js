@@ -1,15 +1,14 @@
 /* ===================================================
    teacher-portal.js — منصة المعلمين لإدارة الدرجات والتقارير
    =================================================== */
-const STUDENTS_DB_URL = "https://script.google.com/macros/s/AKfycbx35GjixD83S6R69c2mnA9KvgG93I0PX-yrIDdokwLRzaTTkd9fRR3fwuyHRWLUJDK5/exec";
-const ATTENDANCE_DB_URL = "https://script.google.com/macros/s/AKfycbwqGlBz-aIG9uqyHOB5Y30Io7GnIkRzKWbejh-nHMl2nhVXEUNkNPAG9S4IvXRObd-N/exec";
-const DEFAULT_TEACHERS_PORTAL_URL = "https://script.google.com/macros/s/AKfycbxK1cxFZPPVveYQLUqNSoELW-utx3gIYJYXaB2DLz2yvvpglpEyWUiDcCu25Ulxiv6GIw/exec";
-const PORTAL_URL_STORAGE_KEY = "center_teachers_portal_url";
+const STUDENTS_DB_URL = "/api/data?target=students";
+const ATTENDANCE_DB_URL = "/api/data?target=attendance";
+const DEFAULT_TEACHERS_PORTAL_URL = "/api/data?target=teachers";
 const TEACHER_SESSION_KEY = "center_teacher_portal_session";
 const AI_PROXY_ENDPOINT = "/api/gemini";
 
 function getTeachersPortalUrl() {
-    return (localStorage.getItem(PORTAL_URL_STORAGE_KEY) || DEFAULT_TEACHERS_PORTAL_URL || "").trim();
+    return DEFAULT_TEACHERS_PORTAL_URL;
 }
 
 const TP_GRADES_DATA = {
@@ -224,7 +223,7 @@ async function refreshTeacherData() {
     } catch (_) {}
 
     const pReports = portalUrl
-        ? fetch(`${portalUrl}?action=getStudentReports&teacher=${encodeURIComponent(currentTeacherAccount.teacherName)}&t=${Date.now()}`)
+        ? fetch(`${portalUrl}&action=getStudentReports&teacher=${encodeURIComponent(currentTeacherAccount.teacherName)}&t=${Date.now()}`)
             .then(r => r.json())
             .then(d => {
                 if (d && Array.isArray(d.reports)) {
@@ -234,7 +233,7 @@ async function refreshTeacherData() {
             }).catch(() => {})
         : Promise.resolve();
 
-    const pAttendance = fetch(`${ATTENDANCE_DB_URL}?action=getAttendance&t=${Date.now()}`)
+    const pAttendance = fetch(`${ATTENDANCE_DB_URL}&action=getAttendance&t=${Date.now()}`)
         .then(r => r.json())
         .then(d => {
             if (d && Array.isArray(d.records)) {

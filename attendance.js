@@ -2,14 +2,14 @@
    attendance.js — منطق صفحة تسجيل الحضور والغياب
    =================================================== */
 
-// ── رابط Apps Script الخاص بالحضور
-const ATT_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbwqGlBz-aIG9uqyHOB5Y30Io7GnIkRzKWbejh-nHMl2nhVXEUNkNPAG9S4IvXRObd-N/exec";
+// ── وسيط Vercel الآمن لروابط Google Apps Script
+const ATT_SCRIPT_URL = "/api/data?target=attendance";
 
 // رابط جلب المعلمين (من السكريبت الأساسي الموجود)
-const TEACHERS_URL   = "https://script.google.com/macros/s/AKfycbxazZen_peC1JAwtTJ-eScQmuCWpsPYvqeubzj0ZL1NdBVOxV4hJjixFYQ_LkU_rSvs/exec";
+const TEACHERS_URL   = "/api/data?target=main";
 
 // رابط قاعدة بيانات الطلاب للإكمال التلقائي
-const STUDENTS_DB_URL = "https://script.google.com/macros/s/AKfycbx35GjixD83S6R69c2mnA9KvgG93I0PX-yrIDdokwLRzaTTkd9fRR3fwuyHRWLUJDK5/exec";
+const STUDENTS_DB_URL = "/api/data?target=students";
 
 /* ===================================================
    توحيد الأسماء المركبة وإزالة الفروق الإملائية
@@ -216,7 +216,7 @@ async function loadTeachers() {
     } catch (_) {}
 
     try {
-        const res  = await fetch(`${TEACHERS_URL}?t=${Date.now()}`);
+        const res  = await fetch(`${TEACHERS_URL}&t=${Date.now()}`);
         const data = await res.json();
         const list = Array.isArray(data) ? data : (data.teachers || []);
         if (list.length > 0) {
@@ -474,7 +474,7 @@ async function loadAllRecords() {
     }
 
     try {
-        const res = await fetch(`${ATT_SCRIPT_URL}?action=getAttendance&t=${Date.now()}`, {
+        const res = await fetch(`${ATT_SCRIPT_URL}&action=getAttendance&t=${Date.now()}`, {
             redirect: 'follow'
         });
 
@@ -1116,7 +1116,7 @@ function setupAttendanceLiveSync() {
 
 async function pollRemoteAttendanceForTab() {
     try {
-        const res = await fetch(`${ATT_SCRIPT_URL}?action=getAttendance&t=${Date.now()}`, { redirect: 'follow' });
+        const res = await fetch(`${ATT_SCRIPT_URL}&action=getAttendance&t=${Date.now()}`, { redirect: 'follow' });
         const data = await res.json();
         const list = Array.isArray(data) ? data : (Array.isArray(data.records) ? data.records : []);
         const now = new Date();
