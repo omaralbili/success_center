@@ -853,6 +853,137 @@
                 height: 56px;
             }
         }
+
+        /* ── زر التسجيل الصوتي في الشات ── */
+        .tp-ai-mic-btn {
+            width: 40px;
+            height: 40px;
+            border-radius: 10px;
+            border: 1.5px solid var(--tp-border);
+            background: var(--tp-soft);
+            color: #1769D2;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+            font-size: 16px;
+            transition: all 0.18s ease;
+        }
+        .tp-ai-mic-btn.recording {
+            background: #dc2626;
+            color: #ffffff;
+            border-color: #dc2626;
+            animation: tpPulseRec 1.2s ease-in-out infinite;
+        }
+        @keyframes tpPulseRec {
+            0%, 100% { box-shadow: 0 0 0 0 rgba(220, 38, 38, 0.45); }
+            50% { box-shadow: 0 0 0 7px rgba(220, 38, 38, 0); }
+        }
+
+        /* ── قسم دروس التقوية والملفات (زيتي × بيج فاتح) ── */
+        .tp-remedial-panel {
+            background: #F6F1E7;
+            border: 1.5px solid #D8CEB6;
+            border-radius: 18px;
+            padding: 20px;
+            margin-top: 20px;
+            color: #2B331F;
+            box-shadow: 0 8px 26px rgba(62, 79, 34, 0.08);
+        }
+        [data-theme="dark"] .tp-remedial-panel {
+            background: #1C2117;
+            border-color: #3A462B;
+            color: #F2ECDE;
+        }
+        .tp-remedial-head {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            gap: 10px;
+            margin-bottom: 16px;
+            padding-bottom: 12px;
+            border-bottom: 1px solid #DDD2BC;
+        }
+        [data-theme="dark"] .tp-remedial-head {
+            border-bottom-color: #344026;
+        }
+        .tp-remedial-title {
+            margin: 0;
+            font-size: 17px;
+            font-weight: 800;
+            color: #3E4F22;
+            display: flex;
+            align-items: center;
+            gap: 9px;
+        }
+        [data-theme="dark"] .tp-remedial-title {
+            color: #C7D9A7;
+        }
+        .tp-btn-olive {
+            background: #556B2F;
+            color: #FFFDF9;
+            border: none;
+        }
+        .tp-btn-olive:hover {
+            background: #3E4F22;
+        }
+        .tp-btn-beige {
+            background: #FFFDF9;
+            color: #3E4F22;
+            border: 1.5px solid #D4C8AE;
+        }
+        [data-theme="dark"] .tp-btn-beige {
+            background: #272E1F;
+            color: #E5EBD9;
+            border-color: #465434;
+        }
+        .tp-remedial-grid {
+            display: grid;
+            grid-template-columns: 1fr 1.1fr;
+            gap: 18px;
+        }
+        @media (max-width: 900px) {
+            .tp-remedial-grid { grid-template-columns: 1fr; }
+        }
+        .tp-remedial-card {
+            background: #FFFDF9;
+            border: 1px solid #DDD2BC;
+            border-radius: 14px;
+            padding: 16px;
+        }
+        [data-theme="dark"] .tp-remedial-card {
+            background: #232A1C;
+            border-color: #3A462B;
+        }
+        .tp-remedial-list {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            max-height: 410px;
+            overflow-y: auto;
+        }
+        .tp-lesson-item {
+            background: #F6F1E7;
+            border: 1px solid #DDD2BC;
+            border-right: 4px solid #556B2F;
+            border-radius: 12px;
+            padding: 12px 14px;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+        [data-theme="dark"] .tp-lesson-item {
+            background: #1B2015;
+            border-color: #3A462B;
+            border-right-color: #8EA85E;
+        }
+        .tp-lesson-actions {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 6px;
+        }
     </style>
 </head>
 <body>
@@ -1121,22 +1252,106 @@
             </div>
         </div>
 
+        <!-- قسم دروس التقوية والملفات (Supabase) — تصميم زيتي في بيج فاتح -->
+        <div class="tp-remedial-panel">
+            <div class="tp-remedial-head">
+                <div>
+                    <h3 class="tp-remedial-title">
+                        <i class="fa-solid fa-leaf"></i>
+                        <span>دروس التقوية والملفات المخصصة (Supabase)</span>
+                    </h3>
+                    <div style="font-size:12.5px;opacity:0.82;margin-top:3px;">ارفع فيديو تقوية أو ملف مذاكرة وشارك رابطاً مخصصاً يفتح للطالب هذا المحتوى فقط.</div>
+                </div>
+                <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                    <button type="button" class="tp-btn tp-btn-beige" onclick="loadRemedialLessons()" style="padding:7px 12px;font-size:12.5px;" title="تحديث القائمة">
+                        <i class="fa-solid fa-rotate"></i>
+                    </button>
+                </div>
+            </div>
+
+            <div class="tp-remedial-grid">
+                <!-- نموذج إرسال درس أو ملف -->
+                <form class="tp-remedial-card" onsubmit="publishRemedialLesson(event)">
+                    <div class="tp-field">
+                        <label>نوع المحتوى:</label>
+                        <select id="tpLessonType" onchange="onTpLessonTypeChange()">
+                            <option value="video">🎬 فيديو تقوية (رابط YouTube / Drive / MP4)</option>
+                            <option value="file">📄 ملف للمذاكرة (رفع PDF / صورة / أو رابط)</option>
+                        </select>
+                    </div>
+                    <div class="tp-field">
+                        <label>عنوان الدرس / الملف:</label>
+                        <input type="text" id="tpLessonTitle" placeholder="مثال: شرح مراجعة الفصل الأول" required>
+                    </div>
+                    <div class="tp-form-grid-2">
+                        <div class="tp-field">
+                            <label>مخصص لطالب (اختياري):</label>
+                            <input type="text" id="tpLessonStudent" placeholder="اسم الطالب أو اتركه عاماً">
+                        </div>
+                        <div class="tp-field">
+                            <label>الصف / المرحلة (اختياري):</label>
+                            <input type="text" id="tpLessonGrade" placeholder="مثال: الثالث الإعدادي">
+                        </div>
+                    </div>
+
+                    <div id="tpLessonVideoWrap" class="tp-field">
+                        <label>رابط الفيديو:</label>
+                        <input type="url" id="tpLessonVideoUrl" placeholder="https://youtube.com/watch?v=..." dir="ltr">
+                    </div>
+
+                    <div id="tpLessonFileWrap" class="tp-field" style="display:none;">
+                        <label>رفع ملف للمذاكرة (PDF / صورة / مستند):</label>
+                        <input type="file" id="tpLessonFileInput" accept=".pdf,.png,.jpg,.jpeg,.webp,.doc,.docx,.ppt,.pptx">
+                        <div style="font-size:12px;opacity:0.78;margin-top:6px;">أو ضع رابطاً مباشراً للملف بالأسفل:</div>
+                        <input type="url" id="tpLessonFileUrl" placeholder="https://drive.google.com/..." dir="ltr" style="margin-top:4px;">
+                    </div>
+
+                    <div class="tp-field">
+                        <label>رسالة أو توجيه للطالب (اختياري):</label>
+                        <textarea id="tpLessonDesc" rows="2" placeholder="اكتب للطالب المطلوب مذاكرته من هذا الفيديو أو الملف..."></textarea>
+                    </div>
+
+                    <button type="submit" id="tpPublishLessonBtn" class="tp-btn tp-btn-olive" style="width:100%;">
+                        <i class="fa-solid fa-paper-plane"></i>
+                        <span>حفظ وتوليد رابط مخصص للطالب</span>
+                    </button>
+                </form>
+
+                <!-- قائمة الدروس والملفات المرسلة -->
+                <div class="tp-remedial-card">
+                    <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:12px;">
+                        <strong style="font-size:14.5px;color:#3E4F22;"><i class="fa-solid fa-folder-open"></i> المحتوى المرسل</strong>
+                        <div style="display:flex;align-items:center;gap:8px;">
+                            <span id="tpLessonsCountBadge" style="font-size:12px;opacity:0.75;">0 درس</span>
+                            <button type="button" class="tp-btn tp-btn-danger" onclick="deleteAllRemedialLessons()" style="padding:4px 10px;font-size:11.5px;" title="حذف كل الدروس والملفات المرفوعة لتوفير المساحة">
+                                <i class="fa-solid fa-trash-can"></i>
+                                <span>حذف الكل</span>
+                            </button>
+                        </div>
+                    </div>
+                    <div id="tpRemedialLessonsList" class="tp-remedial-list">
+                        <div style="text-align:center;padding:28px 12px;font-size:13px;opacity:0.75;">لم ترسل أي دروس أو ملفات تقوية بعد.</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
         <!-- أيقونة المخ AI العائمة -->
-        <button type="button" id="tpAiBrainFab" class="tp-ai-brain-fab" onclick="toggleTpAiAssistant()" title="تصحيح الاختبارات بالذكاء الاصطناعي">
-            <img src="ai-brain.png" alt="مساعد AI لتصحيح الاختبارات">
+        <button type="button" id="tpAiBrainFab" class="tp-ai-brain-fab" onclick="toggleTpAiAssistant()" title="مساعدك الذكي للسنتر.">
+            <img src="ai-brain.png" alt="مساعدك الذكي للسنتر.">
         </button>
 
         <!-- الروبوت + صندوق الشات الذكي -->
         <div id="tpAiAssistantWrap" class="tp-ai-assistant-wrap" aria-hidden="true">
             <div class="tp-ai-robot-stage">
                 <img src="ai-robot.png" alt="المساعد الآلي الذكي">
-                <span class="tp-ai-robot-tag">مساعد التصحيح AI</span>
+                <span class="tp-ai-robot-tag">مساعدك الذكي للسنتر.</span>
             </div>
             <div class="tp-ai-chat-box">
                 <div class="tp-ai-chat-head">
                     <div class="tp-ai-chat-head-title">
                         <i class="fa-solid fa-brain"></i>
-                        <span>تصحيح الاختبارات بالـ AI</span>
+                        <span>مساعدك الذكي للسنتر.</span>
                     </div>
                     <div class="tp-ai-chat-head-actions">
                         <button type="button" onclick="clearTpAiChat()" title="مسح المحادثة"><i class="fa-solid fa-trash-can"></i></button>
@@ -1144,8 +1359,11 @@
                     </div>
                 </div>
                 <div id="tpAiChatMessages" class="tp-ai-chat-messages">
-                    <div class="tp-ai-msg bot">أهلاً بك يا أستاذ 👋انا مساعدك الذكي للسنتر . 
-ارفع صورة ورقة الاختبار من أيقونة الصورة بالأسفل، ويمكنك كتابة الإجابات الصحيحة (أو إرسال الصورة فقط) وسأقوم بتصحيحها وحساب الدرجة فوراً!</div>
+                    <div class="tp-ai-msg bot">أهلاً بك يا أستاذ 👋 أنا مساعدك الذكي للسنتر.
+يمكنك:
+• إرسال رسالة نصية وسأجيبك بشكل منظم وتعداد نقطي وإجابة كاملة.
+• إرسال ريكورد صوتي من زر الميكروفون بالأسفل.
+• رفع صورة ورقة الاختبار (مع أو بدون الإجابات الصحيحة) وسأصححها فوراً!</div>
                 </div>
                 <div id="tpAiImagePreviewWrap" class="tp-ai-image-preview">
                     <div style="display:flex;align-items:center;gap:8px;min-width:0;">
@@ -1154,13 +1372,23 @@
                     </div>
                     <button type="button" class="tp-btn tp-btn-ghost" onclick="clearTpAiSelectedImage()" style="padding:4px 8px;font-size:12px;"><i class="fa-solid fa-xmark"></i></button>
                 </div>
+                <div id="tpAiAudioPreviewWrap" class="tp-ai-image-preview">
+                    <div style="display:flex;align-items:center;gap:8px;min-width:0;flex:1;">
+                        <i class="fa-solid fa-microphone-lines" style="color:#1769D2;"></i>
+                        <audio id="tpAiAudioPreviewPlayer" controls style="height:30px;max-width:210px;"></audio>
+                    </div>
+                    <button type="button" class="tp-btn tp-btn-ghost" onclick="clearTpAiSelectedAudio()" style="padding:4px 8px;font-size:12px;"><i class="fa-solid fa-xmark"></i></button>
+                </div>
                 <div class="tp-ai-chat-composer">
                     <input type="file" id="tpAiImageInput" accept="image/*" style="display:none;" onchange="onTpAiImageSelected(event)">
                     <button type="button" class="tp-ai-upload-btn" onclick="document.getElementById('tpAiImageInput').click()" title="رفع صورة الاختبار">
                         <i class="fa-solid fa-image"></i>
                     </button>
-                    <textarea id="tpAiChatInput" rows="1" placeholder="اكتب الإجابات الصحيحة أو اتركه فارغاً للصورة فقط..." onkeydown="if(event.key==='Enter' && !event.shiftKey){ event.preventDefault(); sendTpAiChatMessage(); }"></textarea>
-                    <button type="button" id="tpAiSendBtn" class="tp-ai-send-btn" onclick="sendTpAiChatMessage()" title="إرسال للتصحيح">
+                    <button type="button" id="tpAiMicBtn" class="tp-ai-mic-btn" onclick="toggleTpAiVoiceRecord()" title="تسجيل رسالة صوتية">
+                        <i class="fa-solid fa-microphone"></i>
+                    </button>
+                    <textarea id="tpAiChatInput" rows="1" placeholder="اكتب رسالتك أو الإجابات الصحيحة..." onkeydown="if(event.key==='Enter' && !event.shiftKey){ event.preventDefault(); sendTpAiChatMessage(); }"></textarea>
+                    <button type="button" id="tpAiSendBtn" class="tp-ai-send-btn" onclick="sendTpAiChatMessage()" title="إرسال">
                         <i class="fa-solid fa-paper-plane"></i>
                     </button>
                 </div>
@@ -1189,6 +1417,6 @@
         </div>
     </div>
 
-    <script src="teacher-portal.js?v=20261228_1"></script>
+    <script src="teacher-portal.js?v=20270101_1"></script>
 </body>
 </html>

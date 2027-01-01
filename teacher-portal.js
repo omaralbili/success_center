@@ -177,6 +177,7 @@ function enterTeacherWorkspace() {
     document.getElementById("tpWelcomeTeacher").textContent = `أهلاً بك، أ/ ${currentTeacherAccount.teacherName}`;
     initDefaultMonths();
     refreshTeacherData();
+    if (typeof loadRemedialLessons === "function") loadRemedialLessons();
 }
 
 async function refreshTeacherData() {
@@ -648,6 +649,9 @@ document.addEventListener("DOMContentLoaded", () => {
    المساعد الذكي AI لتصحيح الاختبارات + إشعارات تحليل الأداء الشهري
    =================================================== */
 let tpAiSelectedImage = null; // { mimeType, base64, dataUrl, name }
+let tpAiSelectedAudio = null; // { mimeType, base64, objectUrl }
+let tpAiMediaRecorder = null;
+let tpAiAudioChunks = [];
 let tpAiHistory = [];
 
 async function callGeminiApi(contents) {
@@ -731,13 +735,86 @@ function appendTpAiMessage(role, text, imageDataUrl = "") {
     return div;
 }
 
+function clearTpAiSelectedAudio() {
+    if (tpAiSelectedAudio?.objectUrl) {
+        try { URL.revokeObjectURL(tpAiSelectedAudio.objectUrl); } catch (_) {}
+    }
+    tpAiSelectedAudio = null;
+    const wrap = document.getElementById("tpAiAudioPreviewWrap");
+    const player = document.getElementById("tpAiAudioPreviewPlayer");
+    if (player) player.src = "";
+    if (wrap) wrap.classList.remove("active");
+}
+
+async function toggleTpAiVoiceRecord() {
+    const micBtn = document.getElementById("tpAiMicBtn");
+    if (tpAiMediaRecorder && tpAiMediaRecorder.state === "recording") {
+        tpAiMediaRecorder.stop();
+        return;
+    }
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        showTpToast("متصفحك لا يدعم تسجيل الصوت مباشرة.", "warning");
+        return;
+    }
+    try {
+        const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        tpAiAudioChunks = [];
+        const preferredMime = MediaRecorder.isTypeSupported("audio/webm;codecs=opus")
+            ? "audio/webm;codecs=opus"
+            : (MediaRecorder.isTypeSupported("audio/mp4") ? "audio/mp4" : "audio/webm");
+        tpAiMediaRecorder = new MediaRecorder(stream, { mimeType: preferredMime });
+
+        tpAiMediaRecorder.ondataavailable = (ev) => {
+            if (ev.data && ev.data.size > 0) tpAiAudioChunks.push(ev.data);
+        };
+        tpAiMediaRecorder.onstop = () => {
+            stream.getTracks().forEach(t => t.stop());
+            if (micBtn) {
+                micBtn.classList.remove("recording");
+                micBtn.innerHTML = `<i class="fa-solid fa-microphone"></i>`;
+            }
+            const blob = new Blob(tpAiAudioChunks, { type: tpAiMediaRecorder.mimeType || "audio/webm" });
+            const reader = new FileReader();
+            reader.onload = () => {
+                const dataUrl = String(reader.result || "");
+                const base64 = dataUrl.includes(",") ? dataUrl.split(",")[1] : dataUrl;
+                clearTpAiSelectedAudio();
+                const objectUrl = URL.createObjectURL(blob);
+                tpAiSelectedAudio = {
+                    mimeType: (blob.type || "audio/webm").split(";")[0],
+                    base64,
+                    objectUrl
+                };
+                const wrap = document.getElementById("tpAiAudioPreviewWrap");
+                const player = document.getElementById("tpAiAudioPreviewPlayer");
+                if (player) player.src = objectUrl;
+                if (wrap) wrap.classList.add("active");
+            };
+            reader.readAsDataURL(blob);
+        };
+
+        tpAiMediaRecorder.start();
+        if (micBtn) {
+            micBtn.classList.add("recording");
+            micBtn.innerHTML = `<i class="fa-solid fa-stop"></i>`;
+        }
+        showTpToast("جاري التسجيل الصوتي... اضغط مرة أخرى للإيقاف.", "info");
+    } catch (_) {
+        showTpToast("يرجى السماح بالوصول إلى الميكروفون لتسجيل الرسالة الصوتية.", "warning");
+    }
+}
+
 function clearTpAiChat() {
     tpAiHistory = [];
     clearTpAiSelectedImage();
+    clearTpAiSelectedAudio();
     const box = document.getElementById("tpAiChatMessages");
     if (box) {
-        box.innerHTML = `<div class="tp-ai-msg bot">أهلاً بك يا أستاذ 👋انا مساعدك الذكي للسنتر . 
-ارفع صورة ورقة الاختبار من أيقونة الصورة بالأسفل، ويمكنك كتابة الإجابات الصحيحة (أو إرسال الصورة فقط) وسأقوم بتصحيحها وحساب الدرجة فوراً!</div>`;
+        box.innerHTML = `<div class="tp-ai-msg bot">أهلاً بك يا أستاذ 👋 أنا مساعدك الذكي للسنتر.
+يمكنك:
+• إرسال رسالة نصية وسأجيبك بشكل منظم وتعداد نقطي وإجابة كاملة.
+• إرسال ريكورد صوتي من زر الميكروفون بالأسفل.
+• رفع صورة ورقة الاختبار (مع أو بدون الإجابات الصحيحة) وسأصححها فوراً!</div>`;
     }
 }
 
@@ -746,54 +823,66 @@ async function sendTpAiChatMessage() {
     const sendBtn = document.getElementById("tpAiSendBtn");
     const userText = (inputEl?.value || "").trim();
     const imgObj = tpAiSelectedImage;
+    const audioObj = tpAiSelectedAudio;
 
-    if (!userText && !imgObj) {
-        showTpToast("ارفع صورة الاختبار أو اكتب رسالتك أولاً.", "warning");
+    if (!userText && !imgObj && !audioObj) {
+        showTpToast("اكتب رسالتك أو ارفع صورة أو سجّل رسالة صوتية أولاً.", "warning");
         return;
     }
 
-    const displayMsg = userText || (imgObj ? "تم إرسال صورة الاختبار للتصحيح" : "");
+    const displayMsg = userText
+        || (audioObj ? "🎙️ تم إرسال رسالة صوتية" : "")
+        || (imgObj ? "تم إرسال صورة الاختبار للتصحيح" : "");
     appendTpAiMessage("user", displayMsg, imgObj ? imgObj.dataUrl : "");
 
     if (inputEl) inputEl.value = "";
     clearTpAiSelectedImage();
+    clearTpAiSelectedAudio();
     if (sendBtn) sendBtn.disabled = true;
 
-    const thinkingEl = appendTpAiMessage("bot", "جاري تحليل الورقة وتصحيح الإجابات بالذكاء الاصطناعي... ⏳");
+    const thinkingEl = appendTpAiMessage("bot", audioObj
+        ? "جاري الاستماع للرسالة الصوتية وتجهيز إجابة كاملة ومنظمة... ⏳"
+        : "جاري التحليل وتجهيز إجابة كاملة ومنظمة... ⏳");
 
     try {
         const parts = [];
         let prompt = "";
-        if (imgObj && userText) {
-            prompt = `أنت مساعد ذكي متخصص للمعلم في تصحيح الاختبارات بدقة.
-المعلم أرفق صورة ورقة إجابة الطالب مع نموذج الإجابات الصحيحة أو التعليمات التالية:
-"${userText}"
+        const formatRule = `
+التزم بالتالي في ردك:
+• اكتب إجابة كاملة وواضحة ومفصلة بدون اختصار مخل.
+• نظّم الرد باستخدام عناوين قصيرة وتعداد نقطي (•) وخطوات مرتبة.
+• حافظ على لغة عربية احترافية ومباشرة ومناسبة للمعلم.`;
 
-المطلوب باللغة العربية الواضحة والمنظمة:
-1. استخرج إجابات الطالب الظاهرة في الصورة وقارنها بدقة بالإجابات الصحيحة المرفقة.
-2. صحح كل سؤال واذكر: (رقم/نص السؤال — إجابة الطالب — الإجابة الصحيحة — النتيجة ✅ أو ❌).
-3. احسب الدرجة النهائية (مثلاً: X من Y) والنسبة المئوية.
-4. قدّم ملاحظة تربوية مختصرة للمعلم حول نقاط الضعف.`;
+        if (audioObj) {
+            prompt = `أنت "مساعدك الذكي للسنتر." في منصة سنتر النجاح.
+استمع جيداً إلى الرسالة الصوتية المرفقة من المعلم، ثم نفّذ طلبه بالكامل وأجب عليه${userText ? ` مع مراعاة هذه الملاحظة النصية: "${userText}"` : ""}.${formatRule}`;
+        } else if (imgObj && userText) {
+            prompt = `أنت "مساعدك الذكي للسنتر." متخصص في مساعدة المعلم وتصحيح الاختبارات بدقة.
+المعلم أرفق صورة ورقة إجابة الطالب مع التعليمات أو الإجابات الصحيحة التالية:
+"${userText}"
+المطلوب:
+• استخرج إجابات الطالب وقارنها بالإجابات الصحيحة المرفقة.
+• صحح كل سؤال مع توضيح (السؤال — إجابة الطالب — الإجابة الصحيحة — ✅ أو ❌).
+• احسب الدرجة النهائية والنسبة المئوية.
+• قدّم توصيات عملية للمعلم لتحسين مستوى الطالب.${formatRule}`;
         } else if (imgObj) {
-            prompt = `أنت مساعد ذكي متخصص للمعلم في تصحيح الاختبارات بدقة.
+            prompt = `أنت "مساعدك الذكي للسنتر." متخصص في مساعدة المعلم وتصحيح الاختبارات بدقة.
 المعلم أرفق صورة ورقة اختبار فقط بدون نموذج إجابة مكتوب.
-المطلوب باللغة العربية الواضحة والمنظمة:
-1. اقرأ الأسئلة وإجابات الطالب المكتوبة أو المظللة في الصورة.
-2. صحح كل سؤال بناءً على المعرفة العلمية الصحيحة واذكر: (السؤال — إجابة الطالب — التصحيح ✅ أو ❌ — الإجابة الصحيحة إن أخطأ).
-3. احسب الدرجة التقديرية النهائية (X من Y) والنسبة المئوية.
-4. إذا كان أي خط غير واضح نبّه المعلم عليه بلطف.`;
+المطلوب:
+• اقرأ الأسئلة وإجابات الطالب المكتوبة أو المظللة في الصورة.
+• صحح كل سؤال بدقة واذكر الإجابة الصحيحة لأي خطأ.
+• احسب الدرجة التقديرية النهائية والنسبة المئوية.
+• نبّه المعلم إذا كان أي خط غير واضح.${formatRule}`;
         } else {
-            prompt = `أنت مساعد تعليمي ذكي للمعلم في سنتر النجاح. أجب باحترافية ووضوح باللغة العربية على استفسار المعلم التالي:\n${userText}`;
+            prompt = `أنت "مساعدك الذكي للسنتر." في منصة سنتر النجاح. نفّذ طلب المعلم التالي بالكامل:\n${userText}${formatRule}`;
         }
 
         parts.push({ text: prompt });
         if (imgObj) {
-            parts.push({
-                inlineData: {
-                    mimeType: imgObj.mimeType,
-                    data: imgObj.base64
-                }
-            });
+            parts.push({ inlineData: { mimeType: imgObj.mimeType, data: imgObj.base64 } });
+        }
+        if (audioObj) {
+            parts.push({ inlineData: { mimeType: audioObj.mimeType, data: audioObj.base64 } });
         }
 
         const contents = [...tpAiHistory.slice(-4), { role: "user", parts }];
@@ -802,13 +891,368 @@ async function sendTpAiChatMessage() {
         if (thinkingEl) thinkingEl.remove();
         appendTpAiMessage("bot", reply);
 
-        tpAiHistory.push({ role: "user", parts: [{ text: userText || "[صورة ورقة اختبار]" }] });
+        tpAiHistory.push({ role: "user", parts: [{ text: userText || (audioObj ? "[رسالة صوتية]" : "[صورة ورقة اختبار]") }] });
         tpAiHistory.push({ role: "model", parts: [{ text: reply }] });
     } catch (err) {
         if (thinkingEl) thinkingEl.remove();
-        appendTpAiMessage("bot", `⚠️ تعذر إتمام التصحيح حالياً: ${err.message}`);
+        appendTpAiMessage("bot", `⚠️ تعذر إتمام الطلب حالياً: ${err.message}`);
     } finally {
         if (sendBtn) sendBtn.disabled = false;
+    }
+}
+
+/* ===================================================
+   دروس التقوية والملفات التعليمية (Supabase)
+   =================================================== */
+const DEFAULT_SUPABASE_URL = "https://txucyiwtjznoftwaevlu.supabase.co";
+const DEFAULT_SUPABASE_ANON_KEY = "sb_publishable_YF8hMb7qIoipTSqdMUQCpg_kOIjv-ED";
+const SUPABASE_URL_KEY = "center_supabase_url";
+const SUPABASE_ANON_KEY_NAME = "center_supabase_anon_key";
+const SUPABASE_STORAGE_BUCKET = "lesson-materials";
+
+function getTpSupabaseConfig() {
+    let url = DEFAULT_SUPABASE_URL;
+    let anonKey = DEFAULT_SUPABASE_ANON_KEY;
+    try {
+        url = (localStorage.getItem(SUPABASE_URL_KEY) || url || "").trim().replace(/\/+$/, "");
+        anonKey = (localStorage.getItem(SUPABASE_ANON_KEY_NAME) || anonKey || "").trim();
+    } catch (_) {}
+    return { url, anonKey };
+}
+
+function toggleSupabaseSettingsBox() {
+    const box = document.getElementById("tpSupabaseConfigBox");
+    if (!box) return;
+    const willOpen = box.style.display === "none";
+    box.style.display = willOpen ? "block" : "none";
+    if (willOpen) {
+        const cfg = getTpSupabaseConfig();
+        const uEl = document.getElementById("tpSupabaseUrl");
+        const kEl = document.getElementById("tpSupabaseAnonKey");
+        if (uEl) uEl.value = cfg.url;
+        if (kEl) kEl.value = cfg.anonKey;
+    }
+}
+
+function saveSupabaseConfig() {
+    const u = (document.getElementById("tpSupabaseUrl")?.value || "").trim().replace(/\/+$/, "");
+    const k = (document.getElementById("tpSupabaseAnonKey")?.value || "").trim();
+    if (!u || !k) {
+        showTpToast("يرجى إدخال Supabase URL و Anon Key.", "warning");
+        return;
+    }
+    try {
+        localStorage.setItem(SUPABASE_URL_KEY, u);
+        localStorage.setItem(SUPABASE_ANON_KEY_NAME, k);
+    } catch (_) {}
+    document.getElementById("tpSupabaseConfigBox").style.display = "none";
+    showTpToast("تم حفظ إعدادات Supabase بنجاح ✅", "success");
+    loadRemedialLessons();
+}
+
+function onTpLessonTypeChange() {
+    const type = document.getElementById("tpLessonType")?.value || "video";
+    const vWrap = document.getElementById("tpLessonVideoWrap");
+    const fWrap = document.getElementById("tpLessonFileWrap");
+    if (vWrap) vWrap.style.display = type === "video" ? "block" : "none";
+    if (fWrap) fWrap.style.display = type === "file" ? "block" : "none";
+}
+
+function buildLessonShareUrl(lessonId) {
+    const url = new URL("lesson-view.html", window.location.href);
+    url.searchParams.set("id", lessonId);
+    return url.href;
+}
+
+async function uploadLessonFileToSupabase(file, cfg) {
+    const cleanName = (file.name || "material").replace(/[^a-zA-Z0-9._-]/g, "_");
+    const path = `${Date.now()}_${cleanName}`;
+    const res = await fetch(`${cfg.url}/storage/v1/object/${SUPABASE_STORAGE_BUCKET}/${path}`, {
+        method: "POST",
+        headers: {
+            "apikey": cfg.anonKey,
+            "Authorization": `Bearer ${cfg.anonKey}`,
+            "Content-Type": file.type || "application/octet-stream",
+            "x-upsert": "true"
+        },
+        body: file
+    });
+    if (!res.ok) {
+        const errTxt = await res.text().catch(() => "");
+        throw new Error(`فشل رفع الملف (${res.status}): ${errTxt || "تأكد من إنشاء bucket lesson-materials"}`);
+    }
+    return `${cfg.url}/storage/v1/object/public/${SUPABASE_STORAGE_BUCKET}/${path}`;
+}
+
+async function publishRemedialLesson(e) {
+    e.preventDefault();
+    const cfg = getTpSupabaseConfig();
+    if (!cfg.url || !cfg.anonKey) {
+        toggleSupabaseSettingsBox();
+        showTpToast("يرجى إعداد Supabase أولاً (URL و Anon Key).", "warning");
+        return;
+    }
+
+    const type = document.getElementById("tpLessonType")?.value || "video";
+    const title = (document.getElementById("tpLessonTitle")?.value || "").trim();
+    const studentName = (document.getElementById("tpLessonStudent")?.value || "").trim();
+    const grade = (document.getElementById("tpLessonGrade")?.value || "").trim();
+    const description = (document.getElementById("tpLessonDesc")?.value || "").trim();
+    const btn = document.getElementById("tpPublishLessonBtn");
+
+    let contentUrl = "";
+    let fileName = "";
+
+    if (btn) btn.disabled = true;
+    try {
+        if (type === "video") {
+            contentUrl = (document.getElementById("tpLessonVideoUrl")?.value || "").trim();
+            if (!contentUrl) {
+                showTpToast("يرجى إدخال رابط الفيديو.", "warning");
+                return;
+            }
+        } else {
+            const fileInput = document.getElementById("tpLessonFileInput");
+            const file = fileInput?.files?.[0];
+            const directUrl = (document.getElementById("tpLessonFileUrl")?.value || "").trim();
+            if (file) {
+                showTpToast("جاري رفع الملف...", "info");
+                contentUrl = await uploadLessonFileToSupabase(file, cfg);
+                fileName = file.name || "";
+            } else if (directUrl) {
+                contentUrl = directUrl;
+            } else {
+                showTpToast("يرجى اختيار ملف للرفع أو إدخال رابط مباشر.", "warning");
+                return;
+            }
+        }
+
+        const payload = {
+            title,
+            description,
+            teacher_name: currentTeacherAccount?.teacherName || "المعلم",
+            student_name: studentName,
+            grade,
+            content_type: type,
+            content_url: contentUrl,
+            file_name: fileName
+        };
+
+        const res = await fetch(`${cfg.url}/rest/v1/remedial_lessons`, {
+            method: "POST",
+            headers: {
+                "apikey": cfg.anonKey,
+                "Authorization": `Bearer ${cfg.anonKey}`,
+                "Content-Type": "application/json",
+                "Prefer": "return=representation"
+            },
+            body: JSON.stringify(payload)
+        });
+
+        if (!res.ok) {
+            const errTxt = await res.text().catch(() => "");
+            throw new Error(`تعذر حفظ الدرس (${res.status}): ${errTxt}`);
+        }
+
+        const created = await res.json();
+        const lesson = Array.isArray(created) ? created[0] : created;
+        showTpToast("تم حفظ المحتوى وتوليد الرابط المخصص ✅", "success");
+
+        document.getElementById("tpLessonTitle").value = "";
+        document.getElementById("tpLessonStudent").value = "";
+        document.getElementById("tpLessonGrade").value = "";
+        document.getElementById("tpLessonDesc").value = "";
+        document.getElementById("tpLessonVideoUrl").value = "";
+        document.getElementById("tpLessonFileUrl").value = "";
+        const fi = document.getElementById("tpLessonFileInput");
+        if (fi) fi.value = "";
+
+        if (lesson && lesson.id) {
+            copyLessonLink(lesson.id, true);
+        }
+        loadRemedialLessons();
+    } catch (err) {
+        showTpToast(err.message || "حدث خطأ أثناء حفظ الدرس.", "danger");
+    } finally {
+        if (btn) btn.disabled = false;
+    }
+}
+
+async function loadRemedialLessons() {
+    const listEl = document.getElementById("tpRemedialLessonsList");
+    const badgeEl = document.getElementById("tpLessonsCountBadge");
+    if (!listEl) return;
+
+    const cfg = getTpSupabaseConfig();
+    if (!cfg.url || !cfg.anonKey) {
+        if (badgeEl) badgeEl.textContent = "0 درس";
+        listEl.innerHTML = `<div style="text-align:center;padding:28px 12px;font-size:13px;opacity:0.78;">جاري تهيئة قاعدة البيانات...</div>`;
+        return;
+    }
+
+    try {
+        const teacherName = currentTeacherAccount?.teacherName || "";
+        const url = `${cfg.url}/rest/v1/remedial_lessons?teacher_name=eq.${encodeURIComponent(teacherName)}&order=created_at.desc&limit=50`;
+        const res = await fetch(url, {
+            headers: {
+                "apikey": cfg.anonKey,
+                "Authorization": `Bearer ${cfg.anonKey}`
+            }
+        });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const lessons = await res.json();
+
+        if (badgeEl) badgeEl.textContent = `${lessons.length} درس`;
+        if (!Array.isArray(lessons) || lessons.length === 0) {
+            listEl.innerHTML = `<div style="text-align:center;padding:28px 12px;font-size:13px;opacity:0.78;">لم ترسل أي دروس أو ملفات تقوية بعد.</div>`;
+            return;
+        }
+
+        const grouped = new Map();
+        lessons.forEach(l => {
+            const key = (l.grade || "").trim() || "عام / غير محدد";
+            if (!grouped.has(key)) grouped.set(key, []);
+            grouped.get(key).push(l);
+        });
+
+        const sortedKeys = Array.from(grouped.keys()).sort((a, b) => a.localeCompare(b, "ar"));
+
+        listEl.innerHTML = sortedKeys.map(stage => {
+            const items = grouped.get(stage);
+            const itemsHtml = items.map(l => {
+                const isVideo = l.content_type === "video";
+                const shareUrl = buildLessonShareUrl(l.id);
+                const icon = isVideo ? "fa-circle-play" : "fa-file-lines";
+                return `
+                    <div class="tp-lesson-item">
+                        <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;">
+                            <div>
+                                <div style="font-weight:800;font-size:14px;"><i class="fa-solid ${icon}" style="color:#556B2F;margin-left:5px;"></i>${escapeHtml(l.title)}</div>
+                                <div style="font-size:12px;opacity:0.78;margin-top:2px;">
+                                    ${isVideo ? "فيديو تقوية" : "ملف مذاكرة"}
+                                    ${l.student_name ? ` • للطالب: ${escapeHtml(l.student_name)}` : ""}
+                                </div>
+                            </div>
+                            <button type="button" class="tp-btn tp-btn-danger" style="padding:4px 8px;font-size:11.5px;" onclick="deleteRemedialLesson('${escapeHtml(l.id)}','${escapeHtml(l.content_url || "").replace(/'/g, "")}')" title="حذف الدرس والملف"><i class="fa-solid fa-trash"></i></button>
+                        </div>
+                        <div style="display:flex;align-items:center;gap:6px;">
+                            <input type="text" readonly value="${escapeHtml(shareUrl)}" dir="ltr" onclick="this.select()" style="flex:1;min-width:0;padding:6px 9px;font-size:11.5px;border-radius:8px;border:1px solid #DDD2BC;background:#FFFDF9;color:#2B331F;">
+                            <button type="button" class="tp-btn" style="padding:6px 12px;font-size:12px;background:#16a34a;color:#fff;white-space:nowrap;" onclick="sendLessonViaWhatsApp('${escapeHtml(l.id)}','${escapeHtml(l.title).replace(/'/g, "")}','${escapeHtml(l.student_name || "").replace(/'/g, "")}')" title="إرسال مباشر على الواتساب"><i class="fa-brands fa-whatsapp" style="font-size:15px;"></i><span>إرسال واتساب</span></button>
+                        </div>
+                        <div class="tp-lesson-actions">
+                            <button type="button" class="tp-btn tp-btn-olive" style="padding:5px 10px;font-size:12px;" onclick="copyLessonLink('${escapeHtml(l.id)}')"><i class="fa-solid fa-link"></i><span>نسخ الرابط</span></button>
+                            <a href="${escapeHtml(shareUrl)}" target="_blank" class="tp-btn tp-btn-beige" style="padding:5px 10px;font-size:12px;text-decoration:none;"><i class="fa-solid fa-eye"></i><span>معاينة</span></a>
+                        </div>
+                    </div>
+                `;
+            }).join("");
+
+            return `
+                <details open style="border:1px solid #DDD2BC;border-radius:12px;background:rgba(255,253,249,0.55);padding:8px 10px;margin-bottom:8px;">
+                    <summary style="cursor:pointer;display:flex;align-items:center;justify-content:space-between;font-weight:800;font-size:13.5px;color:#3E4F22;padding:4px 2px;list-style:none;">
+                        <span><i class="fa-solid fa-layer-group" style="margin-left:6px;color:#556B2F;"></i>${escapeHtml(stage)}</span>
+                        <span style="font-size:11.5px;background:#E9EFE0;color:#3E4F22;padding:2px 9px;border-radius:999px;border:1px solid #CFD9BE;">${items.length}</span>
+                    </summary>
+                    <div style="display:flex;flex-direction:column;gap:8px;margin-top:8px;">
+                        ${itemsHtml}
+                    </div>
+                </details>
+            `;
+        }).join("");
+    } catch (_) {
+        listEl.innerHTML = `<div style="text-align:center;padding:24px 12px;font-size:13px;color:#b91c1c;">تعذر جلب الدروس. تأكد من تنفيذ ملف supabase_lessons_schema.sql وصحة بيانات Supabase.</div>`;
+    }
+}
+
+function copyLessonLink(lessonId, silent = false) {
+    const link = buildLessonShareUrl(lessonId);
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(link).then(() => {
+            showTpToast(silent ? "تم حفظ الدرس ونسخ الرابط المخصص للحافظة 📋" : "تم نسخ الرابط المخصص للطالب 📋", "success");
+        }).catch(() => {});
+    } else {
+        prompt("انسخ هذا الرابط وأرسله للطالب:", link);
+    }
+}
+
+function sendLessonViaWhatsApp(lessonId, title, studentName) {
+    const link = buildLessonShareUrl(lessonId);
+    const greet = studentName ? `عزيزي الطالب/ة ${studentName}،` : "عزيزي الطالب/ة،";
+    const msg = `${greet}\nأرسل لك أ/ ${currentTeacherAccount?.teacherName || ""} محتوى تقوية مخصص لك:\n📌 ${title}\n\n🔗 افتح المحتوى من هنا:\n${link}`;
+    window.open(`https://wa.me/?text=${encodeURIComponent(msg)}`, "_blank");
+}
+
+async function deleteFileFromSupabaseStorage(contentUrl, cfg) {
+    const marker = `/storage/v1/object/public/${SUPABASE_STORAGE_BUCKET}/`;
+    if (!contentUrl || !contentUrl.includes(marker)) return;
+    const filePath = decodeURIComponent(contentUrl.split(marker)[1].split("?")[0]);
+    if (!filePath) return;
+    try {
+        await fetch(`${cfg.url}/storage/v1/object/${SUPABASE_STORAGE_BUCKET}/${filePath}`, {
+            method: "DELETE",
+            headers: {
+                "apikey": cfg.anonKey,
+                "Authorization": `Bearer ${cfg.anonKey}`
+            }
+        });
+    } catch (_) {}
+}
+
+async function deleteRemedialLesson(lessonId, contentUrl = "") {
+    if (!confirm("هل تريد حذف هذا الدرس والملف المرفوع نهائياً؟")) return;
+    const cfg = getTpSupabaseConfig();
+    if (!cfg.url || !cfg.anonKey) return;
+    try {
+        await deleteFileFromSupabaseStorage(contentUrl, cfg);
+        const res = await fetch(`${cfg.url}/rest/v1/remedial_lessons?id=eq.${encodeURIComponent(lessonId)}`, {
+            method: "DELETE",
+            headers: {
+                "apikey": cfg.anonKey,
+                "Authorization": `Bearer ${cfg.anonKey}`
+            }
+        });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        showTpToast("تم حذف المحتوى والملف المرفوع بنجاح ✅", "success");
+        loadRemedialLessons();
+    } catch (_) {
+        showTpToast("تعذر حذف المحتوى.", "danger");
+    }
+}
+
+async function deleteAllRemedialLessons() {
+    const cfg = getTpSupabaseConfig();
+    if (!cfg.url || !cfg.anonKey) return;
+    if (!confirm("هل أنت متأكد من حذف جميع الدروس والملفات المرفوعة لتوفير مساحة قاعدة البيانات؟ لا يمكن التراجع.")) return;
+
+    const teacherName = currentTeacherAccount?.teacherName || "";
+    try {
+        const listRes = await fetch(`${cfg.url}/rest/v1/remedial_lessons?teacher_name=eq.${encodeURIComponent(teacherName)}&select=id,content_url`, {
+            headers: {
+                "apikey": cfg.anonKey,
+                "Authorization": `Bearer ${cfg.anonKey}`
+            }
+        });
+        if (!listRes.ok) throw new Error(`HTTP ${listRes.status}`);
+        const lessons = await listRes.json();
+        if (!Array.isArray(lessons) || lessons.length === 0) {
+            showTpToast("لا توجد دروس أو ملفات لحذفها.", "info");
+            return;
+        }
+
+        await Promise.all(lessons.map(l => deleteFileFromSupabaseStorage(l.content_url, cfg)));
+
+        const delRes = await fetch(`${cfg.url}/rest/v1/remedial_lessons?teacher_name=eq.${encodeURIComponent(teacherName)}`, {
+            method: "DELETE",
+            headers: {
+                "apikey": cfg.anonKey,
+                "Authorization": `Bearer ${cfg.anonKey}`
+            }
+        });
+        if (!delRes.ok) throw new Error(`HTTP ${delRes.status}`);
+        showTpToast(`تم حذف ${lessons.length} درس وملفاتها بنجاح وتوفير المساحة ✅`, "success");
+        loadRemedialLessons();
+    } catch (_) {
+        showTpToast("تعذر حذف جميع المحتويات.", "danger");
     }
 }
 

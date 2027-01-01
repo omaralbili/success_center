@@ -44,8 +44,8 @@ export default async function handler(req, res) {
         }
 
         const payloadStr = JSON.stringify({ contents });
-        if (payloadStr.length > 8 * 1024 * 1024) {
-            return res.status(413).json({ status: "error", message: "حجم الصورة أو البيانات أكبر من الحد المسموح." });
+        if (payloadStr.length > 12 * 1024 * 1024) {
+            return res.status(413).json({ status: "error", message: "حجم الصورة أو التسجيل الصوتي أكبر من الحد المسموح." });
         }
 
         let lastError = "تعذر الاتصال بخدمة الذكاء الاصطناعي.";

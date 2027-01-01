@@ -1,0 +1,302 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>درس تقوية مخصص — سنتر النجاح</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=Inter:wght@500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <link rel="icon" type="image/png" href="logo.png">
+
+    <style>
+        /* لوحة الألوان المطلوبة: زيتي في بيج فاتح */
+        :root {
+            --lv-bg: #F6F1E7;         /* بيج فاتح ناعم */
+            --lv-surface: #FFFDF9;    /* أبيض دافئ */
+            --lv-surface-soft: #EFE8D8;
+            --lv-olive: #556B2F;      /* زيتي أساسي */
+            --lv-olive-dark: #3E4F22; /* زيتي غامق */
+            --lv-olive-soft: #E9EFE0; /* زيتي فاتح جداً */
+            --lv-border: #DDD2BC;
+            --lv-ink: #2B331F;
+            --lv-muted: #6C705C;
+            --lv-shadow: 0 12px 36px rgba(62, 79, 34, 0.09);
+        }
+
+        * { box-sizing: border-box; }
+
+        html, body {
+            margin: 0;
+            padding: 0;
+            min-height: 100vh;
+            font-family: 'IBM Plex Sans Arabic', 'Inter', sans-serif;
+            background: radial-gradient(circle at top right, #EFE8D8 0%, #F6F1E7 55%, #F2ECDE 100%);
+            color: var(--lv-ink);
+            line-height: 1.7;
+        }
+
+        .lv-shell {
+            max-width: 920px;
+            margin: 0 auto;
+            padding: 26px 16px 48px;
+        }
+
+        .lv-topbar {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            background: var(--lv-surface);
+            border: 1px solid var(--lv-border);
+            border-radius: 16px;
+            padding: 12px 18px;
+            margin-bottom: 22px;
+            box-shadow: 0 4px 16px rgba(62, 79, 34, 0.05);
+        }
+
+        .lv-brand {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .lv-brand img {
+            width: 44px;
+            height: 44px;
+            object-fit: contain;
+            border-radius: 50%;
+            border: 1.5px solid var(--lv-border);
+            background: #fff;
+        }
+
+        .lv-brand strong {
+            display: block;
+            font-size: 15px;
+            color: var(--lv-olive-dark);
+        }
+
+        .lv-brand span {
+            font-size: 12px;
+            color: var(--lv-muted);
+        }
+
+        .lv-type-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 7px;
+            padding: 7px 14px;
+            border-radius: 999px;
+            background: var(--lv-olive-soft);
+            color: var(--lv-olive-dark);
+            font-size: 12.5px;
+            font-weight: 700;
+            border: 1px solid #CFD9BE;
+            white-space: nowrap;
+        }
+
+        .lv-card {
+            background: var(--lv-surface);
+            border: 1px solid var(--lv-border);
+            border-radius: 20px;
+            box-shadow: var(--lv-shadow);
+            overflow: hidden;
+        }
+
+        .lv-header {
+            padding: 26px 28px 20px;
+            background: linear-gradient(135deg, #556B2F 0%, #3E4F22 100%);
+            color: #FFFDF9;
+        }
+
+        .lv-header h1 {
+            margin: 0 0 8px;
+            font-size: clamp(20px, 3vw, 27px);
+            font-weight: 700;
+            line-height: 1.35;
+        }
+
+        .lv-meta-row {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px 18px;
+            font-size: 13px;
+            color: #E9EFE0;
+        }
+
+        .lv-meta-row span {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .lv-body {
+            padding: 24px 28px 28px;
+        }
+
+        .lv-desc {
+            background: var(--lv-surface-soft);
+            border-right: 4px solid var(--lv-olive);
+            border-radius: 10px;
+            padding: 14px 16px;
+            margin-bottom: 22px;
+            font-size: 14.5px;
+            color: var(--lv-ink);
+            white-space: pre-wrap;
+        }
+
+        .lv-media-wrap {
+            background: #1B2114;
+            border-radius: 14px;
+            overflow: hidden;
+            border: 1px solid var(--lv-border);
+            position: relative;
+        }
+
+        .lv-video-frame {
+            width: 100%;
+            aspect-ratio: 16 / 9;
+            border: 0;
+            display: block;
+            background: #000;
+        }
+
+        .lv-video-player {
+            width: 100%;
+            max-height: 540px;
+            display: block;
+            background: #000;
+        }
+
+        .lv-file-frame {
+            width: 100%;
+            height: 640px;
+            border: 1px solid var(--lv-border);
+            border-radius: 12px;
+            background: #fff;
+            display: block;
+        }
+
+        .lv-file-card {
+            background: var(--lv-olive-soft);
+            border: 1px dashed var(--lv-olive);
+            border-radius: 14px;
+            padding: 26px 20px;
+            text-align: center;
+        }
+
+        .lv-file-card i.big-icon {
+            font-size: 46px;
+            color: var(--lv-olive);
+            margin-bottom: 12px;
+        }
+
+        .lv-actions {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+            margin-top: 18px;
+            justify-content: center;
+        }
+
+        .lv-btn {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            padding: 11px 20px;
+            border-radius: 10px;
+            border: none;
+            font-family: inherit;
+            font-size: 14px;
+            font-weight: 700;
+            cursor: pointer;
+            text-decoration: none;
+            transition: transform 0.16s ease, background 0.16s ease;
+        }
+
+        .lv-btn:hover { transform: translateY(-1px); }
+
+        .lv-btn-olive {
+            background: var(--lv-olive);
+            color: #FFFDF9;
+        }
+        .lv-btn-olive:hover { background: var(--lv-olive-dark); }
+
+        .lv-btn-beige {
+            background: var(--lv-surface-soft);
+            color: var(--lv-olive-dark);
+            border: 1px solid var(--lv-border);
+        }
+
+        .lv-state {
+            text-align: center;
+            padding: 60px 24px;
+        }
+
+        .lv-state i {
+            font-size: 44px;
+            color: var(--lv-olive);
+            margin-bottom: 14px;
+        }
+
+        .lv-state h2 {
+            margin: 0 0 8px;
+            font-size: 20px;
+            color: var(--lv-olive-dark);
+        }
+
+        .lv-state p {
+            margin: 0;
+            color: var(--lv-muted);
+            font-size: 14px;
+        }
+
+        .lv-footer {
+            text-align: center;
+            margin-top: 22px;
+            font-size: 12.5px;
+            color: var(--lv-muted);
+        }
+
+        @media (max-width: 640px) {
+            .lv-header { padding: 20px 18px 16px; }
+            .lv-body { padding: 18px 16px 22px; }
+            .lv-file-frame { height: 460px; }
+            .lv-topbar { flex-wrap: wrap; }
+        }
+    </style>
+</head>
+<body>
+    <div class="lv-shell">
+        <div class="lv-topbar">
+            <div class="lv-brand">
+                <img src="logo.png" alt="سنتر النجاح">
+                <div>
+                    <strong>سنتر النجاح التعليمي</strong>
+                    <span>محتوى تقوية مخصص للطالب</span>
+                </div>
+            </div>
+            <div id="lvTypeBadge" class="lv-type-badge">
+                <i class="fa-solid fa-leaf"></i>
+                <span>درس تقوية</span>
+            </div>
+        </div>
+
+        <div id="lvContentCard" class="lv-card">
+            <div class="lv-state">
+                <i class="fa-solid fa-spinner fa-spin"></i>
+                <h2>جاري تحميل المحتوى المخصص لك...</h2>
+                <p>لحظات ويظهر لك الدرس مباشرة.</p>
+            </div>
+        </div>
+
+        <div class="lv-footer">
+            هذا الرابط مخصص لعرض محتوى تعليمي واحد فقط من معلمك في سنتر النجاح.
+        </div>
+    </div>
+
+    <script src="lesson-view.js?v=20270101_1"></script>
+</body>
+</html>
