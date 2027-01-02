@@ -791,19 +791,49 @@ function pickTpReportSuggestion(name) {
     filterTpReportsTable(true);
 }
 
+function onTpRepFilterCatChange() {
+    const cat = document.getElementById("tpRepFilterCat")?.value || "";
+    const sel = document.getElementById("tpRepFilterGrade");
+    if (sel) {
+        sel.innerHTML = '<option value="">كل الصفوف</option>';
+        (TP_GRADES_DATA[cat] || []).forEach(g => sel.add(new Option(g, g)));
+    }
+    filterTpReportsTable(true);
+}
+
+function resetTpRepFilters() {
+    const catEl = document.getElementById("tpRepFilterCat");
+    const grdEl = document.getElementById("tpRepFilterGrade");
+    const monEl = document.getElementById("tpRepFilterMonth");
+    const srcEl = document.getElementById("tpReportsSearchInput");
+    if (catEl) catEl.value = "";
+    if (grdEl) grdEl.innerHTML = '<option value="">كل الصفوف</option>';
+    if (monEl) monEl.value = "";
+    if (srcEl) srcEl.value = "";
+    filterTpReportsTable(true);
+}
+
 function filterTpReportsTable(hideSuggestions = false) {
     const baseList = Array.isArray(window._tpLastReportsList) ? window._tpLastReportsList : [];
     const queryRaw = (document.getElementById("tpReportsSearchInput")?.value || "").trim();
+    const catFilter = (document.getElementById("tpRepFilterCat")?.value || "").trim();
+    const gradeFilter = (document.getElementById("tpRepFilterGrade")?.value || "").trim();
+    const monthFilter = (document.getElementById("tpRepFilterMonth")?.value || "").trim();
     const box = document.getElementById("tpReportsSuggestBox");
+
+    let filtered = baseList;
+    if (catFilter) filtered = filtered.filter(r => normalizeAr(r.category || "") === normalizeAr(catFilter));
+    if (gradeFilter) filtered = filtered.filter(r => normalizeAr(r.grade || "") === normalizeAr(gradeFilter));
+    if (monthFilter) filtered = filtered.filter(r => extractYMTeacher(r.month || "") === monthFilter);
 
     if (!queryRaw) {
         if (box) box.style.display = "none";
-        renderReportsTable(baseList, true);
+        renderReportsTable(filtered, true);
         return;
     }
 
     const q = normalizeAr(queryRaw);
-    const filtered = baseList.filter(r => normalizeAr(r.studentName || "").includes(q));
+    filtered = filtered.filter(r => normalizeAr(r.studentName || "").includes(q));
 
     if (box) {
         if (hideSuggestions) {

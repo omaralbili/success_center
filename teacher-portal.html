@@ -1249,6 +1249,22 @@
                     </button>
                 </div>
             </div>
+            <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:12px;">
+                <select id="tpRepFilterCat" onchange="onTpRepFilterCatChange()" style="padding:6px 10px;border-radius:8px;border:1px solid var(--tp-border);background:var(--tp-surface);color:var(--tp-ink);font-family:inherit;font-size:12.5px;">
+                    <option value="">كل المراحل</option>
+                    <option value="ابتدائي">ابتدائي</option>
+                    <option value="ابتدائي لغات">ابتدائي لغات</option>
+                    <option value="اعدادي">إعدادي</option>
+                    <option value="اعدادي لغات">إعدادي لغات</option>
+                    <option value="ثانوي">ثانوي</option>
+                    <option value="ثانوي لغات">ثانوي لغات</option>
+                </select>
+                <select id="tpRepFilterGrade" onchange="filterTpReportsTable(true)" style="padding:6px 10px;border-radius:8px;border:1px solid var(--tp-border);background:var(--tp-surface);color:var(--tp-ink);font-family:inherit;font-size:12.5px;">
+                    <option value="">كل الصفوف</option>
+                </select>
+                <input type="month" id="tpRepFilterMonth" onchange="filterTpReportsTable(true)" title="تصفية حسب الشهر" style="padding:5px 10px;border-radius:8px;border:1px solid var(--tp-border);background:var(--tp-surface);color:var(--tp-ink);font-family:inherit;font-size:12.5px;">
+                <button type="button" onclick="resetTpRepFilters()" class="tp-btn tp-btn-ghost" style="padding:5px 10px;font-size:12px;">إلغاء التصفية</button>
+            </div>
             <div class="tp-table-wrap">
                 <table class="tp-table">
                     <thead>
