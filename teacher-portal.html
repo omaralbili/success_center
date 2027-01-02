@@ -1130,7 +1130,12 @@
             <div class="tp-panel">
                 <div class="tp-panel-title">
                     <span id="tpFormTitle"><i class="fa-solid fa-award" style="color: var(--tp-teal);"></i> إضافة تقرير ودرجة امتحان</span>
-                    <button type="button" id="tpCancelEditBtn" onclick="resetReportForm()" class="tp-btn tp-btn-ghost" style="display: none; padding: 5px 10px; font-size: 12px;">إلغاء التعديل</button>
+                    <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+                        <button type="button" onclick="openAiBulkGradesModal()" class="tp-btn tp-btn-navy" style="padding: 6px 11px; font-size: 12px;">
+                            <i class="fa-solid fa-wand-magic-sparkles"></i> إدخال درجات بالـ AI
+                        </button>
+                        <button type="button" id="tpCancelEditBtn" onclick="resetReportForm()" class="tp-btn tp-btn-ghost" style="display: none; padding: 5px 10px; font-size: 12px;">إلغاء التعديل</button>
+                    </div>
                 </div>
 
                 <form onsubmit="saveTeacherStudentReport(event)">
@@ -1418,5 +1423,70 @@
     </div>
 
     <script src="teacher-portal.js?v=20270101_1"></script>
+<!-- نافذة الإدخال الجماعي الذكي للدرجات عبر الـ AI -->
+<div id="aiBulkGradesModal" style="display:none;position:fixed;inset:0;z-index:9999;background:rgba(15,23,42,0.58);align-items:center;justify-content:center;padding:16px;">
+    <div style="background:var(--tp-surface);color:var(--tp-ink);border:1px solid var(--tp-border);border-radius:18px;width:100%;max-width:780px;max-height:90vh;overflow:auto;padding:22px;box-shadow:0 24px 60px rgba(0,0,0,0.35);">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:14px;">
+            <h3 style="margin:0;font-size:17px;font-weight:900;">
+                <i class="fa-solid fa-wand-magic-sparkles" style="color:#2563eb;"></i>
+                إدخال وتقييم الدرجات بالذكاء الاصطناعي
+            </h3>
+            <button type="button" onclick="closeAiBulkGradesModal()" class="tp-btn tp-btn-ghost" style="padding:6px 12px;font-size:13px;">إغلاق</button>
+        </div>
+
+        <div class="tp-form-grid-2" style="margin-bottom:12px;">
+            <div class="tp-field">
+                <label>عنوان الامتحان / التقييم:</label>
+                <input type="text" id="aiBulkExamTitle" placeholder="مثال: امتحان شهر يناير">
+            </div>
+            <div class="tp-field">
+                <label>الدرجة النهائية الافتراضية:</label>
+                <input type="number" id="aiBulkMaxScore" placeholder="50" value="50">
+            </div>
+        </div>
+
+        <div class="tp-field" style="margin-bottom:10px;">
+            <label>الصق أسماء الطلاب والدرجات (أو ارفع صورة الكشف):</label>
+            <textarea id="aiBulkInputText" rows="4" placeholder="مثال:&#10;أحمد محمد 48/50&#10;سارة علي 35 من 50&#10;يوسف خالد 20 من 50"></textarea>
+        </div>
+
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:14px;">
+            <label class="tp-btn tp-btn-ghost" style="font-size:13px;cursor:pointer;">
+                <i class="fa-solid fa-image"></i>
+                <span id="aiBulkImageLabel">رفع صورة كشف الدرجات (اختياري)</span>
+                <input type="file" id="aiBulkImageInput" accept="image/*" style="display:none;" onchange="onAiBulkImageSelected(event)">
+            </label>
+            <button type="button" id="aiBulkAnalyzeBtn" onclick="analyzeBulkGradesWithAi()" class="tp-btn tp-btn-navy">
+                <i class="fa-solid fa-sparkles"></i>
+                <span>تحليل وتقييم بالـ AI</span>
+            </button>
+        </div>
+
+        <div id="aiBulkPreviewWrap" style="display:none;border-top:1px solid var(--tp-border);padding-top:14px;">
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px;flex-wrap:wrap;">
+                <strong id="aiBulkPreviewCount" style="font-size:13.5px;">المعاينة قبل الحفظ:</strong>
+                <button type="button" id="aiBulkSaveAllBtn" onclick="saveAllAiBulkReports()" class="tp-btn tp-btn-primary">
+                    <i class="fa-solid fa-floppy-disk"></i>
+                    <span>اعتماد وحفظ الكل</span>
+                </button>
+            </div>
+            <div style="overflow-x:auto;">
+                <table style="width:100%;border-collapse:collapse;font-size:13px;">
+                    <thead>
+                        <tr style="background:var(--tp-soft);">
+                            <th style="padding:8px;border:1px solid var(--tp-border);">الطالب</th>
+                            <th style="padding:8px;border:1px solid var(--tp-border);width:85px;">الدرجة</th>
+                            <th style="padding:8px;border:1px solid var(--tp-border);width:85px;">من</th>
+                            <th style="padding:8px;border:1px solid var(--tp-border);width:125px;">التقييم</th>
+                            <th style="padding:8px;border:1px solid var(--tp-border);">الملاحظة</th>
+                            <th style="padding:8px;border:1px solid var(--tp-border);width:46px;">حذف</th>
+                        </tr>
+                    </thead>
+                    <tbody id="aiBulkPreviewBody"></tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
 </body>
 </html>

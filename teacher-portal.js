@@ -1462,3 +1462,229 @@ ${summaryLines.slice(0, 60).join("\n")}
         if (btn) btn.disabled = false;
     }
 }
+
+/* ===================================================
+   الإدخال الجماعي الذكي للدرجات والتقييم بالـ AI
+   =================================================== */
+let aiBulkImagePayload = null;
+let aiBulkParsedRows = [];
+
+function openAiBulkGradesModal() {
+    const modal = document.getElementById("aiBulkGradesModal");
+    if (!modal) return;
+    const examInput = document.getElementById("aiBulkExamTitle");
+    const mainExam = document.getElementById("tpRepExamTitle")?.value?.trim();
+    if (examInput && !examInput.value && mainExam) examInput.value = mainExam;
+    modal.style.display = "flex";
+}
+
+function closeAiBulkGradesModal() {
+    const modal = document.getElementById("aiBulkGradesModal");
+    if (modal) modal.style.display = "none";
+}
+
+function onAiBulkImageSelected(event) {
+    const file = event?.target?.files?.[0];
+    const lbl = document.getElementById("aiBulkImageLabel");
+    if (!file) {
+        aiBulkImagePayload = null;
+        if (lbl) lbl.textContent = "رفع صورة كشف الدرجات (اختياري)";
+        return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => {
+        const parts = String(reader.result || "").split(",");
+        aiBulkImagePayload = {
+            mimeType: file.type || "image/jpeg",
+            data: parts[1] || ""
+        };
+        if (lbl) lbl.textContent = `تم اختيار: ${file.name}`;
+    };
+    reader.readAsDataURL(file);
+}
+
+function renderAiBulkPreview() {
+    const wrap = document.getElementById("aiBulkPreviewWrap");
+    const body = document.getElementById("aiBulkPreviewBody");
+    const countEl = document.getElementById("aiBulkPreviewCount");
+    if (!wrap || !body) return;
+
+    if (!aiBulkParsedRows.length) {
+        wrap.style.display = "none";
+        body.innerHTML = "";
+        return;
+    }
+    wrap.style.display = "block";
+    if (countEl) countEl.textContent = `تم استخراج ${aiBulkParsedRows.length} طالب — راجع البيانات قبل الحفظ:`;
+
+    body.innerHTML = aiBulkParsedRows.map((row, idx) => `
+        <tr>
+            <td style="padding:6px;border:1px solid var(--tp-border);">
+                <input type="text" value="${escapeHtml(row.studentName || "")}" onchange="aiBulkParsedRows[${idx}].studentName=this.value.trim()" style="width:100%;padding:6px;border-radius:6px;border:1px solid var(--tp-border);background:var(--tp-surface);color:var(--tp-ink);">
+            </td>
+            <td style="padding:6px;border:1px solid var(--tp-border);">
+                <input type="text" value="${escapeHtml(String(row.score ?? ""))}" onchange="aiBulkParsedRows[${idx}].score=this.value.trim()" style="width:100%;padding:6px;border-radius:6px;border:1px solid var(--tp-border);background:var(--tp-surface);color:var(--tp-ink);text-align:center;">
+            </td>
+            <td style="padding:6px;border:1px solid var(--tp-border);">
+                <input type="text" value="${escapeHtml(String(row.maxScore ?? ""))}" onchange="aiBulkParsedRows[${idx}].maxScore=this.value.trim()" style="width:100%;padding:6px;border-radius:6px;border:1px solid var(--tp-border);background:var(--tp-surface);color:var(--tp-ink);text-align:center;">
+            </td>
+            <td style="padding:6px;border:1px solid var(--tp-border);">
+                <select onchange="aiBulkParsedRows[${idx}].level=this.value" style="width:100%;padding:6px;border-radius:6px;border:1px solid var(--tp-border);background:var(--tp-surface);color:var(--tp-ink);">
+                    ${["ممتاز", "جيد جداً", "جيد", "متوسط", "يحتاج متابعة"].map(lvl => `<option value="${lvl}" ${row.level === lvl ? "selected" : ""}>${lvl}</option>`).join("")}
+                </select>
+            </td>
+            <td style="padding:6px;border:1px solid var(--tp-border);">
+                <input type="text" value="${escapeHtml(row.notes || "")}" onchange="aiBulkParsedRows[${idx}].notes=this.value.trim()" style="width:100%;padding:6px;border-radius:6px;border:1px solid var(--tp-border);background:var(--tp-surface);color:var(--tp-ink);">
+            </td>
+            <td style="padding:6px;border:1px solid var(--tp-border);text-align:center;">
+                <button type="button" onclick="aiBulkParsedRows.splice(${idx},1);renderAiBulkPreview();" style="background:none;border:none;color:#e11d48;cursor:pointer;font-size:15px;" title="حذف">
+                    <i class="fa-solid fa-trash"></i>
+                </button>
+            </td>
+        </tr>
+    `).join("");
+}
+
+async function analyzeBulkGradesWithAi() {
+    const rawText = (document.getElementById("aiBulkInputText")?.value || "").trim();
+    const defaultMax = (document.getElementById("aiBulkMaxScore")?.value || "50").trim();
+    const btn = document.getElementById("aiBulkAnalyzeBtn");
+
+    if (!rawText && !aiBulkImagePayload) {
+        showTpToast("يرجى كتابة أسماء الطلاب ودرجاتهم أو رفع صورة كشف الدرجات أولاً.", "warning");
+        return;
+    }
+
+    const prompt = `استخرج جميع أسماء الطلاب ودرجاتهم من النص أو الصورة المرفقة، وأرجع النتيجة بصيغة JSON Array فقط بدون أي نص أو شرح إضافي أو markdown.
+كل عنصر في المصفوفة يجب أن يكون بهذا الشكل الدقيق:
+{"studentName":"الاسم","score":"الدرجة","maxScore":"${defaultMax}","level":"ممتاز أو جيد جداً أو جيد أو متوسط أو يحتاج متابعة","notes":"ملاحظة تربوية مختصرة مناسبة للدرجة"}
+قواعد التقييم:
+- 90% فأكثر: ممتاز
+- 80% إلى 89%: جيد جداً
+- 65% إلى 79%: جيد
+- 50% إلى 64%: متوسط
+- أقل من 50%: يحتاج متابعة
+${rawText ? "النص:\n" + rawText : ""}`;
+
+    const parts = [{ text: prompt }];
+    if (aiBulkImagePayload && aiBulkImagePayload.data) {
+        parts.push({ inlineData: aiBulkImagePayload });
+    }
+
+    if (btn) {
+        btn.disabled = true;
+        btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> جاري التحليل...';
+    }
+
+    try {
+        const reply = await callGeminiApi([{ role: "user", parts }]);
+        const cleaned = String(reply || "").replace(/```json/gi, "").replace(/```/g, "").trim();
+        const start = cleaned.indexOf("[");
+        const end = cleaned.lastIndexOf("]");
+        if (start === -1 || end === -1) {
+            throw new Error("لم يرجع الذكاء الاصطناعي قائمة صالحة.");
+        }
+        const parsed = JSON.parse(cleaned.slice(start, end + 1));
+        if (!Array.isArray(parsed) || parsed.length === 0) {
+            throw new Error("لم يتم العثور على طلاب في البيانات المدخلة.");
+        }
+        aiBulkParsedRows = parsed.map(r => ({
+            studentName: String(r.studentName || "").trim(),
+            score: String(r.score ?? "").trim(),
+            maxScore: String(r.maxScore ?? defaultMax).trim(),
+            level: String(r.level || "جيد").trim(),
+            notes: String(r.notes || "").trim()
+        })).filter(r => r.studentName);
+        renderAiBulkPreview();
+        showTpToast(`تم تحليل ${aiBulkParsedRows.length} طالب بنجاح — راجع ثم اضغط حفظ الكل.`, "success");
+    } catch (err) {
+        showTpToast(`تعذر تحليل البيانات: ${err.message}`, "danger");
+    } finally {
+        if (btn) {
+            btn.disabled = false;
+            btn.innerHTML = '<i class="fa-solid fa-sparkles"></i> <span>تحليل وتقييم بالـ AI</span>';
+        }
+    }
+}
+
+async function saveAllAiBulkReports() {
+    if (!currentTeacherAccount) return;
+    const portalUrl = getTeachersPortalUrl();
+    if (!portalUrl) {
+        showTpToast("رابط قاعدة بيانات التقارير غير مضبوط.", "danger");
+        return;
+    }
+    const validRows = aiBulkParsedRows.filter(r => r.studentName && r.studentName.trim());
+    if (!validRows.length) {
+        showTpToast("لا توجد صفوف صالحة للحفظ.", "warning");
+        return;
+    }
+
+    const examTitle = (document.getElementById("aiBulkExamTitle")?.value || document.getElementById("tpRepExamTitle")?.value || "تقييم").trim();
+    const category = (document.getElementById("tpRepCategory")?.value || "").trim();
+    const grade = (document.getElementById("tpRepGrade")?.value || "").trim();
+    const groupName = (document.getElementById("tpRepGroup")?.value || "").trim();
+    const month = document.getElementById("tpRepMonth")?.value || "";
+    const btn = document.getElementById("aiBulkSaveAllBtn");
+
+    if (btn) {
+        btn.disabled = true;
+        btn.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i> جاري الحفظ (0/${validRows.length})...`;
+    }
+
+    let savedCount = 0;
+    let failedCount = 0;
+
+    for (let i = 0; i < validRows.length; i++) {
+        const r = validRows[i];
+        const payload = {
+            action: "saveStudentReport",
+            reportId: "",
+            studentName: r.studentName,
+            teacherName: currentTeacherAccount.teacherName,
+            category,
+            grade,
+            groupName,
+            month,
+            examTitle,
+            score: r.score,
+            maxScore: r.maxScore,
+            level: r.level,
+            notes: r.notes
+        };
+        try {
+            const res = await fetch(portalUrl, { method: "POST", body: JSON.stringify(payload) });
+            const data = await res.json();
+            if (data && data.status === "success") {
+                savedCount++;
+                teacherReports.unshift({ ...payload, reportId: data.reportId || "" });
+            } else {
+                failedCount++;
+            }
+        } catch (_) {
+            failedCount++;
+        }
+        if (btn) {
+            btn.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i> جاري الحفظ (${i + 1}/${validRows.length})...`;
+        }
+    }
+
+    renderTeacherWorkspace();
+    if (btn) {
+        btn.disabled = false;
+        btn.innerHTML = '<i class="fa-solid fa-floppy-disk"></i> <span>اعتماد وحفظ الكل</span>';
+    }
+
+    if (savedCount > 0) {
+        showTpToast(`تم حفظ ${savedCount} تقرير بنجاح${failedCount ? ` (فشل ${failedCount})` : ""}!`, failedCount ? "warning" : "success");
+        aiBulkParsedRows = [];
+        aiBulkImagePayload = null;
+        document.getElementById("aiBulkInputText").value = "";
+        document.getElementById("aiBulkImageLabel").textContent = "رفع صورة كشف الدرجات (اختياري)";
+        renderAiBulkPreview();
+        closeAiBulkGradesModal();
+        refreshTeacherData();
+    } else {
+        showTpToast("تعذر حفظ التقارير، يرجى التحقق من الاتصال.", "danger");
+    }
+}
