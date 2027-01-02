@@ -792,11 +792,19 @@ function pickTpReportSuggestion(name) {
 }
 
 function onTpRepFilterCatChange() {
-    const cat = document.getElementById("tpRepFilterCat")?.value || "";
+    const cat = (document.getElementById("tpRepFilterCat")?.value || "").trim();
     const sel = document.getElementById("tpRepFilterGrade");
     if (sel) {
         sel.innerHTML = '<option value="">كل الصفوف</option>';
-        (TP_GRADES_DATA[cat] || []).forEach(g => sel.add(new Option(g, g)));
+        const normCat = normalizeAr(cat);
+        let gradesList = [];
+        if (cat) {
+            const matchedKey = Object.keys(TP_GRADES_DATA).find(k => normalizeAr(k) === normCat);
+            if (matchedKey) gradesList = TP_GRADES_DATA[matchedKey];
+        } else {
+            gradesList = [...new Set((teacherReports || []).map(r => (r.grade || "").trim()).filter(Boolean))];
+        }
+        gradesList.forEach(g => sel.add(new Option(g, g)));
     }
     filterTpReportsTable(true);
 }
@@ -807,14 +815,18 @@ function resetTpRepFilters() {
     const monEl = document.getElementById("tpRepFilterMonth");
     const srcEl = document.getElementById("tpReportsSearchInput");
     if (catEl) catEl.value = "";
-    if (grdEl) grdEl.innerHTML = '<option value="">كل الصفوف</option>';
+    if (grdEl) {
+        grdEl.innerHTML = '<option value="">كل الصفوف</option>';
+        [...new Set((teacherReports || []).map(r => (r.grade || "").trim()).filter(Boolean))]
+            .forEach(g => grdEl.add(new Option(g, g)));
+    }
     if (monEl) monEl.value = "";
     if (srcEl) srcEl.value = "";
     filterTpReportsTable(true);
 }
 
 function filterTpReportsTable(hideSuggestions = false) {
-    const baseList = Array.isArray(window._tpLastReportsList) ? window._tpLastReportsList : [];
+    const baseList = Array.isArray(teacherReports) ? teacherReports : [];
     const queryRaw = (document.getElementById("tpReportsSearchInput")?.value || "").trim();
     const catFilter = (document.getElementById("tpRepFilterCat")?.value || "").trim();
     const gradeFilter = (document.getElementById("tpRepFilterGrade")?.value || "").trim();
@@ -822,9 +834,17 @@ function filterTpReportsTable(hideSuggestions = false) {
     const box = document.getElementById("tpReportsSuggestBox");
 
     let filtered = baseList;
-    if (catFilter) filtered = filtered.filter(r => normalizeAr(r.category || "") === normalizeAr(catFilter));
-    if (gradeFilter) filtered = filtered.filter(r => normalizeAr(r.grade || "") === normalizeAr(gradeFilter));
-    if (monthFilter) filtered = filtered.filter(r => extractYMTeacher(r.month || "") === monthFilter);
+    if (catFilter) {
+        const nc = normalizeAr(catFilter);
+        filtered = filtered.filter(r => normalizeAr(r.category || "") === nc);
+    }
+    if (gradeFilter) {
+        const ng = normalizeAr(gradeFilter);
+        filtered = filtered.filter(r => normalizeAr(r.grade || "") === ng);
+    }
+    if (monthFilter) {
+        filtered = filtered.filter(r => extractYMTeacher(r.month || "") === monthFilter);
+    }
 
     if (!queryRaw) {
         if (box) box.style.display = "none";
