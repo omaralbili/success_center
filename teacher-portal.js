@@ -1576,12 +1576,38 @@ function getMonthAnalysisData() {
     return { monthFilter, alerts, studentMap, monthReports, monthAtt };
 }
 
+const TP_NOTIF_SEEN_KEY = "center_tp_notif_seen_v1";
+const TP_NOTIF_TTL_MS = 4 * 60 * 60 * 1000; // 4 ساعات
+
+function getVisibleAlerts(alerts) {
+    const now = Date.now();
+    let seenMap = {};
+    try { seenMap = JSON.parse(localStorage.getItem(TP_NOTIF_SEEN_KEY) || "{}") || {}; } catch (_) {}
+    let changed = false;
+
+    const visible = alerts.filter(a => {
+        if (isStudentInImprovement(a.studentName)) return false;
+        const key = normalizeAr(a.studentName || "");
+        if (!seenMap[key]) {
+            seenMap[key] = now;
+            changed = true;
+        }
+        return (now - seenMap[key]) < TP_NOTIF_TTL_MS;
+    });
+
+    if (changed) {
+        try { localStorage.setItem(TP_NOTIF_SEEN_KEY, JSON.stringify(seenMap)); } catch (_) {}
+    }
+    return visible;
+}
+
 function updateTpNotificationBadge() {
     const badge = document.getElementById("tpNotifBadge");
     if (!badge) return;
     const { alerts } = getMonthAnalysisData();
-    badge.textContent = alerts.length;
-    badge.classList.toggle("has-items", alerts.length > 0);
+    const visible = getVisibleAlerts(alerts);
+    badge.textContent = visible.length;
+    badge.classList.toggle("has-items", visible.length > 0);
 }
 
 /* ===================================================
@@ -1655,10 +1681,11 @@ function openTpNotificationsModal() {
 
     const listEl = document.getElementById("tpNotifAlertsList");
     if (listEl) {
-        if (!alerts.length) {
-            listEl.innerHTML = `<div class="tp-alert-item"><span>✅ لا توجد تنبيهات ضعف مستوى أو غياب متكرر مسجلة في هذا الشهر حتى الآن. يمكنك الضغط على "تحليل شامل بالـ AI" لقراءة التقرير الكامل.</span></div>`;
+        const visibleAlerts = getVisibleAlerts(alerts);
+        if (!visibleAlerts.length) {
+            listEl.innerHTML = `<div class="tp-alert-item"><span>✅ لا توجد تنبيهات ضعف مستوى أو غياب متكرر نشطة حالياً. يمكنك الضغط على "تحليل شامل بالـ AI" لقراءة التقرير الكامل.</span></div>`;
         } else {
-            listEl.innerHTML = alerts.map(a => {
+            listEl.innerHTML = visibleAlerts.map(a => {
                 const improving = isStudentInImprovement(a.studentName);
                 return `
                 <div class="tp-alert-item ${a.type === "absent" ? "is-absent" : "is-weak"}">
