@@ -846,7 +846,7 @@ function renderReportsTable(list, isFiltered = false) {
     tbody.innerHTML = list.map((r, i) => `
         <tr>
             <td>${i + 1}</td>
-            <td style="font-weight:800;">${escapeHtml(r.studentName)}</td>
+            <td style="font-weight:800;">${escapeHtml(r.studentName)}${isStudentInImprovement(r.studentName) ? ' <span title="في مرحلة معالجة وتحسين لحين إضافة درجة الشهر التالي" style="display:inline-flex;align-items:center;gap:4px;margin-right:6px;padding:2px 7px;border-radius:999px;font-size:11px;font-weight:800;background:#dcfce7;color:#15803d;border:1px solid #86efac;"><i class="fa-solid fa-arrow-trend-up"></i> تحسين</span>' : ''}</td>
             <td>${escapeHtml(r.category || "-")} (${escapeHtml(r.grade || "-")})</td>
             <td>${escapeHtml(extractYMTeacher(r.month) || r.month)}</td>
             <td style="font-weight:700;">${escapeHtml(r.examTitle)}</td>
@@ -1584,6 +1584,66 @@ function updateTpNotificationBadge() {
     badge.classList.toggle("has-items", alerts.length > 0);
 }
 
+/* ===================================================
+   تتبع مرحلة المعالجة والتحسين للطلاب (لحين درجة الشهر التالي)
+   =================================================== */
+const TP_IMPROVEMENT_KEY = "center_tp_improvement_v1";
+
+function getImprovementMap() {
+    try {
+        return JSON.parse(localStorage.getItem(TP_IMPROVEMENT_KEY) || "{}") || {};
+    } catch (_) {
+        return {};
+    }
+}
+
+function saveImprovementMap(map) {
+    try {
+        localStorage.setItem(TP_IMPROVEMENT_KEY, JSON.stringify(map || {}));
+    } catch (_) {}
+}
+
+function isStudentInImprovement(studentName) {
+    const key = normalizeAr(studentName || "");
+    if (!key) return false;
+    const map = getImprovementMap();
+    const entry = map[key];
+    if (!entry) return false;
+
+    // إذا أُضيفت درجة للامتحان في شهر تالٍ، تُزال علامة التحسين تلقائياً
+    const baseMonth = entry.month || "";
+    if (baseMonth && Array.isArray(teacherReports)) {
+        const hasNextMonthGrade = teacherReports.some(r => {
+            if (normalizeAr(r.studentName || "") !== key) return false;
+            const rm = extractYMTeacher(r.month || "");
+            return rm && rm > baseMonth;
+        });
+        if (hasNextMonthGrade) {
+            delete map[key];
+            saveImprovementMap(map);
+            return false;
+        }
+    }
+    return true;
+}
+
+function toggleStudentImprovement(studentName, monthStr) {
+    const key = normalizeAr(studentName || "");
+    if (!key) return;
+    const map = getImprovementMap();
+    if (map[key]) {
+        delete map[key];
+        showTpToast(`تم إنهاء مرحلة التحسين للطالب (${studentName}).`, "info");
+    } else {
+        const m = monthStr || document.getElementById("tpMonthFilter")?.value || new Date().toISOString().slice(0, 7);
+        map[key] = { studentName, month: m, at: Date.now() };
+        showTpToast(`تم وضع الطالب (${studentName}) في مرحلة معالجة وتحسين ✅`, "success");
+    }
+    saveImprovementMap(map);
+    openTpNotificationsModal();
+    renderTeacherWorkspace();
+}
+
 function openTpNotificationsModal() {
     const modal = document.getElementById("tpNotifModal");
     if (!modal) return;
@@ -1598,18 +1658,29 @@ function openTpNotificationsModal() {
         if (!alerts.length) {
             listEl.innerHTML = `<div class="tp-alert-item"><span>✅ لا توجد تنبيهات ضعف مستوى أو غياب متكرر مسجلة في هذا الشهر حتى الآن. يمكنك الضغط على "تحليل شامل بالـ AI" لقراءة التقرير الكامل.</span></div>`;
         } else {
-            listEl.innerHTML = alerts.map(a => `
+            listEl.innerHTML = alerts.map(a => {
+                const improving = isStudentInImprovement(a.studentName);
+                return `
                 <div class="tp-alert-item ${a.type === "absent" ? "is-absent" : "is-weak"}">
                     <div>
-                        <div style="font-weight:800;font-size:14px;color:var(--tp-ink);">${escapeHtml(a.studentName)}</div>
+                        <div style="font-weight:800;font-size:14px;color:var(--tp-ink);display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+                            <span>${escapeHtml(a.studentName)}</span>
+                            ${improving ? '<span style="display:inline-flex;align-items:center;gap:4px;padding:2px 8px;border-radius:999px;font-size:11px;font-weight:800;background:#dcfce7;color:#15803d;border:1px solid #86efac;"><i class="fa-solid fa-arrow-trend-up"></i> قيد المعالجة والتحسين</span>' : ''}
+                        </div>
                         <div style="font-size:12.5px;color:var(--tp-muted);margin-top:4px;">${a.reasons.map(escapeHtml).join(" • ")}</div>
                         ${a.notes ? `<div style="font-size:12px;color:var(--tp-ink);margin-top:4px;opacity:0.85;">ملاحظة: ${escapeHtml(a.notes)}</div>` : ""}
                     </div>
-                    <span class="tp-score-pill" style="${a.type === "absent" ? "background:var(--tp-amber-soft);color:var(--tp-amber);" : "background:var(--tp-coral-soft);color:var(--tp-coral);"}">
-                        ${a.type === "absent" ? "غياب متكرر" : "يحتاج متابعة"}
-                    </span>
+                    <div style="display:flex;align-items:center;gap:6px;flex-shrink:0;">
+                        <button type="button" onclick="toggleStudentImprovement('${escapeHtml(a.studentName)}', '${escapeHtml(monthFilter || "")}')" title="${improving ? 'إلغاء مرحلة التحسين' : 'وضع الطالب في مرحلة معالجة وتحسين'}" style="width:32px;height:32px;border-radius:8px;border:1px solid ${improving ? '#16a34a' : 'var(--tp-border)'};background:${improving ? '#16a34a' : 'var(--tp-surface)'};color:${improving ? '#fff' : '#16a34a'};cursor:pointer;display:inline-flex;align-items:center;justify-content:center;font-size:14px;">
+                            <i class="fa-solid fa-check"></i>
+                        </button>
+                        <span class="tp-score-pill" style="${a.type === "absent" ? "background:var(--tp-amber-soft);color:var(--tp-amber);" : "background:var(--tp-coral-soft);color:var(--tp-coral);"}">
+                            ${a.type === "absent" ? "غياب متكرر" : "يحتاج متابعة"}
+                        </span>
+                    </div>
                 </div>
-            `).join("");
+            `;
+            }).join("");
         }
     }
 
