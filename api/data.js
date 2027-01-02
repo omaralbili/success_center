@@ -51,8 +51,11 @@ const ALLOWED_ACTIONS = {
 function isOriginAllowed(req) {
     const origin = (req.headers.origin || "").toLowerCase();
     const referer = (req.headers.referer || "").toLowerCase();
-    if (!origin && !referer) return false;
-    return ALLOWED_ORIGINS.some(o => origin.startsWith(o) || referer.startsWith(o));
+    const host = (req.headers.host || "").toLowerCase();
+    if (origin && ALLOWED_ORIGINS.some(o => origin.startsWith(o))) return true;
+    if (referer && ALLOWED_ORIGINS.some(o => referer.startsWith(o))) return true;
+    if (!origin && !referer && host && (host.includes("successcenter.vercel.app") || host.includes("localhost") || host.includes("127.0.0.1"))) return true;
+    return false;
 }
 
 export default async function handler(req, res) {
@@ -104,12 +107,14 @@ export default async function handler(req, res) {
         }
 
         if (req.method === "POST") {
-            const body = typeof req.body === "string" ? JSON.parse(req.body) : { ...(req.body || {}) };
-            const action = String(body.action || "").trim();
-            const allowedList = ALLOWED_ACTIONS[target] || [];
-            if (!action || !allowedList.includes(action)) {
-                return res.status(403).json({ status: "error", message: "إجراء غير مسموح به." });
+            let rawBody = req.body;
+            if (Buffer.isBuffer(rawBody)) {
+                rawBody = rawBody.toString("utf8");
             }
+            const body = typeof rawBody === "string"
+                ? (rawBody.trim() ? JSON.parse(rawBody) : {})
+                : { ...(rawBody || {}) };
+
             delete body.target;
             body.token = token;
 
