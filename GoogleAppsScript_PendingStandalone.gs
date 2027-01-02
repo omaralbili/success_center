@@ -33,7 +33,7 @@ function doPost(e) {
   var hasLock = false;
 
   try {
-    hasLock = lock.tryLock(25000);
+    hasLock = lock.tryLock(8000);
     if (!hasLock) {
       return createResponse({ status: "error", message: "الخادم مشغول حالياً، يرجى المحاولة مجدداً." });
     }

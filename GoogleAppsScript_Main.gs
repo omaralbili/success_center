@@ -40,7 +40,7 @@ function doPost(e) {
   let hasLock = false;
   
   try {
-    hasLock = lock.tryLock(20000);
+    hasLock = lock.tryLock(8000);
     if (!hasLock) {
       return createResponse({
         status: "error",
@@ -1475,10 +1475,17 @@ function insertRowsOrganizedFast(sheet, newRows, catCol, gradeCol) {
     }
   }
 
-  // إذا لم يكن الشهر موجوداً بعد في الشيت (أول معاملة في شهر جديد)، نعيد تنظيم الشيت مرة واحدة في الشهر
+  // إذا لم يكن الشهر موجوداً بعد في الشيت، نضيف الصفوف فوراً بدون إعادة بناء الشيت بالكامل لتجنب البطء
   if (blockStart === -1) {
-    sheet.getRange(lastRow + 1, 1, newRows.length, cols).setValues(newRows);
-    organizeSheetByMonths(sheet, catCol, gradeCol);
+    var appendRng = sheet.getRange(lastRow + 1, 1, newRows.length, cols);
+    appendRng.setValues(newRows);
+    appendRng.setBackground("#ffffff")
+             .setFontColor("#0f172a")
+             .setFontWeight("normal")
+             .setWrap(true)
+             .setHorizontalAlignment("center")
+             .setVerticalAlignment("middle");
+    sheet.setRowHeights(lastRow + 1, newRows.length, 26);
     return;
   }
 

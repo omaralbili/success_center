@@ -3992,8 +3992,8 @@ button.btn-danger:hover {
     .sc-hero-grid {
         display: grid;
         grid-template-columns: repeat(12, 1fr);
-        gap: 28px;
-        padding: 36px 32px;
+        gap: 40px;
+        padding: 52px 44px;
         align-items: center;
         position: relative;
     }
@@ -4007,31 +4007,40 @@ button.btn-danger:hover {
         display: inline-flex;
         align-items: center;
         gap: 8px;
-        padding: 6px 14px;
+        padding: 5px 12px;
         border-radius: 999px;
-        background: var(--light-blue);
-        color: #1769D2;
-        font-size: 12.5px;
+        background: transparent;
+        border: 1px solid var(--border-color);
+        color: var(--text-body);
+        font-size: 12px;
         font-weight: 700;
-        margin-bottom: 16px;
+        letter-spacing: 0.01em;
+        margin-bottom: 18px;
+    }
+
+    .sc-eyebrow-pill i {
+        color: #1769D2;
+        font-size: 11px;
     }
 
     [data-theme="dark"] .sc-eyebrow-pill {
-        background: rgba(49, 139, 250, 0.16);
-        color: #318BFA;
+        background: rgba(255, 255, 255, 0.03);
+        border-color: rgba(255, 255, 255, 0.12);
+        color: var(--text-body);
     }
 
     .sc-hero-copy h1 {
-        margin: 0 0 14px;
-        font-size: clamp(24px, 3vw, 34px);
-        font-weight: 800;
-        line-height: 1.3;
+        margin: 0 0 16px;
+        font-size: clamp(28px, 3.4vw, 40px);
+        font-weight: 900;
+        line-height: 1.22;
+        letter-spacing: -0.02em;
         color: var(--text-title);
     }
 
     .sc-hero-copy p {
-        margin: 0 0 22px;
-        font-size: 15px;
+        margin: 0 0 28px;
+        font-size: 15.5px;
         color: var(--text-muted);
         line-height: 1.7;
     }
@@ -4039,58 +4048,63 @@ button.btn-danger:hover {
     .sc-hero-highlights {
         display: flex;
         flex-direction: column;
-        gap: 10px;
+        gap: 12px;
+        padding-top: 20px;
+        border-top: 1px solid var(--border-color);
     }
 
     .sc-highlight-row {
         display: flex;
         align-items: center;
-        gap: 10px;
+        gap: 12px;
         font-size: 13.5px;
         font-weight: 600;
         color: var(--text-body);
     }
 
     .sc-highlight-row i {
-        width: 26px;
-        height: 26px;
-        border-radius: 8px;
-        background: var(--light-blue);
+        width: 24px;
+        height: 24px;
+        border-radius: 6px;
+        background: transparent;
+        border: 1px solid var(--border-color);
         color: #1769D2;
         display: inline-flex;
         align-items: center;
         justify-content: center;
-        font-size: 12px;
+        font-size: 11px;
         flex-shrink: 0;
     }
 
     [data-theme="dark"] .sc-highlight-row i {
-        background: rgba(49, 139, 250, 0.15);
-        color: #318BFA;
+        background: rgba(255, 255, 255, 0.04);
+        border-color: rgba(255, 255, 255, 0.1);
+        color: #60a5fa;
     }
 
     .sc-hero-portals {
         grid-column: span 7;
         display: grid;
         grid-template-columns: repeat(2, 1fr);
-        gap: 18px;
+        gap: 20px;
     }
 
     .sc-portal-card {
         background: var(--bg-secondary);
         border: 1px solid var(--border-color);
-        border-radius: 16px;
-        padding: 26px 22px;
+        border-radius: 20px;
+        padding: 30px 26px;
         display: flex;
         flex-direction: column;
         text-align: right;
-        transition: border-color var(--motion-ui), transform var(--motion-ui), box-shadow var(--motion-ui);
+        box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04), 0 10px 30px -16px rgba(15, 23, 42, 0.12);
+        transition: border-color 0.2s ease, transform 0.2s ease, box-shadow 0.2s ease;
     }
 
     .sc-portal-card:hover {
-        transform: translateY(-3px);
-        border-color: #1769D2;
-        box-shadow: 0 12px 28px -10px rgba(23, 105, 210, 0.2);
+        transform: translateY(-4px);
+        border-color: rgba(23, 105, 210, 0.55);
+        box-shadow: 0 4px 12px rgba(15, 23, 42, 0.06), 0 20px 38px -18px rgba(23, 105, 210, 0.25);
     }
 
     .sc-portal-icon {
