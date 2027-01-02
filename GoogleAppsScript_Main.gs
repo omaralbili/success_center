@@ -289,8 +289,7 @@ function doPost(e) {
         "معلق",
         itemsJson
       ]);
-      sortSheetData(pendingSheet, 5, 6);
-      formatSheetCells(pendingSheet);
+      // تم إزالة sortSheetData و formatSheetCells الكاملة هنا لأنها تبطئ إضافة الطلبات المعلقة جداً
 
       return saveIdempotentResponse(clientTxId, {
         status: "success",
@@ -1451,10 +1450,9 @@ function insertRowsOrganizedFast(sheet, newRows, catCol, gradeCol) {
     return;
   }
 
-  // قراءة عمود التاريخ والفئة والصف + لون الخلفية لمعرفة حدود الشهر الحالي
+  // قراءة عمود التاريخ والفئة والصف فقط (بدون getBackgrounds الثقيلة على كامل الشيت إلا عند الحاجة)
   var readCols = Math.max(catCol, gradeCol);
   var existingVals = sheet.getRange(2, 1, lastRow - 1, readCols).getValues();
-  var existingBgs = sheet.getRange(2, 1, lastRow - 1, 1).getBackgrounds();
 
   var blockStart = -1;
   var blockEnd = -1;
@@ -1470,7 +1468,6 @@ function insertRowsOrganizedFast(sheet, newRows, catCol, gradeCol) {
     if (rowYm === firstYm) {
       if (blockStart === -1) {
         blockStart = i;
-        blockBg = (existingBgs[i] && existingBgs[i][0]) ? existingBgs[i][0] : "#ffffff";
       }
       blockEnd = i;
     } else if (blockStart !== -1) {
@@ -1485,11 +1482,19 @@ function insertRowsOrganizedFast(sheet, newRows, catCol, gradeCol) {
     return;
   }
 
-  // إدراج كل صف جديد في موقعه المرتب داخل كتلة الشهر المحددة
+  // قراءة لون الخلفية من صف واحد فقط بدلاً من قراءة كامل الشيت
+  try {
+    blockBg = sheet.getRange(2 + blockStart, 1).getBackground() || "#ffffff";
+  } catch (bgErr) {
+    blockBg = "#ffffff";
+  }
+
+  // دمج الإدراج في عملية مجمعة واحدة لكل موقع متشابه لتقليل استدعاءات Sheets RPC
+  var groups = {};
   for (var k = 0; k < newRows.length; k++) {
     var newRow = newRows[k];
     var newScore = getRowSortScore(newRow[catCol - 1], newRow[gradeCol - 1]);
-    var insertOffset = blockEnd + 1; // افتراضياً نهاية كتلة الشهر
+    var insertOffset = blockEnd + 1;
 
     for (var idx = blockStart; idx <= blockEnd; idx++) {
       var curScore = getRowSortScore(existingVals[idx][catCol - 1], existingVals[idx][gradeCol - 1]);
@@ -1499,16 +1504,25 @@ function insertRowsOrganizedFast(sheet, newRows, catCol, gradeCol) {
       }
     }
 
-    var targetSheetRow = 2 + insertOffset;
+    if (!groups[insertOffset]) groups[insertOffset] = [];
+    groups[insertOffset].push(newRow);
+  }
+
+  // الإدراج من الأسفل للأعلى للحفاظ على صحة الإزاحات (offsets) بدون أي تعارض
+  var offsets = Object.keys(groups).map(function(x) { return parseInt(x, 10); }).sort(function(a, b) { return b - a; });
+  for (var g = 0; g < offsets.length; g++) {
+    var off = offsets[g];
+    var batch = groups[off];
+    var targetSheetRow = 2 + off;
     var curLastRow = sheet.getLastRow();
     var didInsert = false;
     if (targetSheetRow <= curLastRow) {
-      sheet.insertRowBefore(targetSheetRow);
+      sheet.insertRowsBefore(targetSheetRow, batch.length);
       didInsert = true;
     }
 
-    var writeRng = sheet.getRange(targetSheetRow, 1, 1, cols);
-    writeRng.setValues([newRow]);
+    var writeRng = sheet.getRange(targetSheetRow, 1, batch.length, cols);
+    writeRng.setValues(batch);
     writeRng.setBackground(blockBg);
     if (!didInsert || targetSheetRow === 2) {
       writeRng.setFontColor("#0f172a")
@@ -1516,12 +1530,8 @@ function insertRowsOrganizedFast(sheet, newRows, catCol, gradeCol) {
               .setWrap(true)
               .setHorizontalAlignment("center")
               .setVerticalAlignment("middle");
-      sheet.setRowHeight(targetSheetRow, 26);
+      sheet.setRowHeights(targetSheetRow, batch.length, 26);
     }
-
-    // تحديث المصفوفة المحلية للدفعة التالية داخل نفس العملية
-    existingVals.splice(insertOffset, 0, newRow);
-    blockEnd++;
   }
 }
 
@@ -1541,8 +1551,7 @@ function buildExistingPaymentIndex(transSheet) {
   var index = {};
   if (!transSheet || transSheet.getLastRow() <= 1) return index;
 
-  var lastCol = Math.max(transSheet.getLastColumn(), 5);
-  var vals = transSheet.getRange(2, 1, transSheet.getLastRow() - 1, lastCol).getValues();
+  var vals = transSheet.getRange(2, 1, transSheet.getLastRow() - 1, 5).getValues();
   for (var i = 0; i < vals.length; i++) {
     if (isMonthSeparatorRow(vals[i])) continue;
     var rowDate = vals[i][0];

@@ -125,7 +125,7 @@ function doPost(e) {
         return createResponse({ status: "error", message: "لا توجد طلبات معلقة." });
       }
 
-      var pRange = pendingSheet.getRange(2, 1, pendingSheet.getLastRow() - 1, pendingSheet.getLastColumn());
+      var pRange = pendingSheet.getRange(2, 1, pendingSheet.getLastRow() - 1, 8);
       var pValues = pRange.getValues();
       var foundRow = -1;
       var fileUrl = "";
@@ -168,7 +168,7 @@ function doPost(e) {
         return createResponse({ status: "error", message: "لا توجد طلبات معلقة." });
       }
 
-      var pRange = pendingSheet.getRange(2, 1, pendingSheet.getLastRow() - 1, pendingSheet.getLastColumn());
+      var pRange = pendingSheet.getRange(2, 1, pendingSheet.getLastRow() - 1, 8);
       var pValues = pRange.getValues();
       var foundRow = -1;
       var fileUrl = "";

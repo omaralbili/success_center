@@ -413,14 +413,15 @@ async function confirmPayment(requestId, studentName) {
                 return;
             }
 
-            await fetch(PENDING_SCRIPT_URL, {
+            // إرسال حذف الطلب المعلق في الخلفية فوراً دون تعطيل الواجهة بعد نجاح الترحيل
+            fetch(PENDING_SCRIPT_URL, {
                 method: 'POST',
                 body: JSON.stringify({
                     action: "removePendingTransaction",
                     requestId: requestId,
                     keepReceipt: true
                 })
-            });
+            }).catch(err => console.warn("Failed to remove pending request in background:", err));
             showToast(mainJson.message || `تم تأكيد دفع الطالب (${studentName}) وترحيله للتحصيل بنجاح!`, "success");
         }
 
