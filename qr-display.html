@@ -466,7 +466,7 @@
 
     <script>
         // إعدادات التوليد المتغير والمزامنة الحية مع السيرفر
-        const ATT_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbwqGlBz-aIG9uqyHOB5Y30Io7GnIkRzKWbejh-nHMl2nhVXEUNkNPAG9S4IvXRObd-N/exec";
+        const ATT_SCRIPT_URL = "/api/data?target=attendance";
         const REFRESH_SECONDS = 25;
         let timeLeft = REFRESH_SECONDS;
         let qrTimerInterval = null;
@@ -651,7 +651,7 @@
 
         async function pollRemoteAttendance() {
             try {
-                const res = await fetch(`${ATT_SCRIPT_URL}?action=getAttendance&t=${Date.now()}`, { redirect: 'follow' });
+                const res = await fetch(`${ATT_SCRIPT_URL}&action=getAttendance&t=${Date.now()}`, { redirect: 'follow' });
                 const data = await res.json();
                 const list = Array.isArray(data) ? data : (Array.isArray(data.records) ? data.records : []);
                 const todayYMD = getTodayLocalYMD();

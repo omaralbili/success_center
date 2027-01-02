@@ -5,8 +5,8 @@
  * ==============================================================================
  */
 
-const MAIN_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbxazZen_peC1JAwtTJ-eScQmuCWpsPYvqeubzj0ZL1NdBVOxV4hJjixFYQ_LkU_rSvs/exec";
-const PENDING_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbxb0IS8xfC3oSGv4ObldRMnFjgFIYeW4Lh8iFCJtO9UZQskk0VqhdBrUq3ZWg9LiFOzlA/exec";
+const MAIN_SCRIPT_URL = "/api/data?target=main";
+const PENDING_SCRIPT_URL = "/api/data?target=pending";
 
 let allPendingRequests = [];
 
@@ -146,7 +146,7 @@ async function loadPendingRequests() {
     try {
         // جلب المعاملات من الاسكربت المستقل والاسكربت الرئيسي في نفس الوقت لضمان عدم ضياع أي طلب معلق!
         const fetchPromises = [
-            fetch(`${PENDING_SCRIPT_URL}?action=getPendingTransactions&t=${Date.now()}`)
+            fetch(`${PENDING_SCRIPT_URL}&action=getPendingTransactions&t=${Date.now()}`)
                 .then(r => r.json())
                 .then(d => (d && d.pendingList) ? d.pendingList.map(item => ({ ...item, _backend: 'pending' })) : [])
                 .catch(err => { console.warn('Pending script fetch error:', err); return []; })
@@ -154,7 +154,7 @@ async function loadPendingRequests() {
 
         if (typeof MAIN_SCRIPT_URL !== 'undefined' && MAIN_SCRIPT_URL && MAIN_SCRIPT_URL !== PENDING_SCRIPT_URL) {
             fetchPromises.push(
-                fetch(`${MAIN_SCRIPT_URL}?action=getPendingTransactions&t=${Date.now()}`)
+                fetch(`${MAIN_SCRIPT_URL}&action=getPendingTransactions&t=${Date.now()}`)
                     .then(r => r.json())
                     .then(d => (d && d.pendingList) ? d.pendingList.map(item => ({ ...item, _backend: 'main' })) : [])
                     .catch(err => { console.warn('Main script fetch error:', err); return []; })

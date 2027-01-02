@@ -5,8 +5,8 @@
  * ==============================================================================
  */
 
-const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbxazZen_peC1JAwtTJ-eScQmuCWpsPYvqeubzj0ZL1NdBVOxV4hJjixFYQ_LkU_rSvs/exec";
-const STUDENTS_DB_URL = "https://script.google.com/macros/s/AKfycbx35GjixD83S6R69c2mnA9KvgG93I0PX-yrIDdokwLRzaTTkd9fRR3fwuyHRWLUJDK5/exec";
+const SCRIPT_URL = "/api/data?target=main";
+const STUDENTS_DB_URL = "/api/data?target=students";
 const STORAGE_KEY = "center_txs_cache";
 const STUDENTS_CACHE_KEY = "center_students_db_cache";
 
@@ -233,7 +233,7 @@ async function loadTransactionsData(forceRefresh = false) {
 
     // 2. الجلب الحي من Google Sheet
     try {
-        const url = `${SCRIPT_URL}?action=getTransactions&t=${Date.now()}`;
+        const url = `${SCRIPT_URL}&action=getTransactions&t=${Date.now()}`;
         const res = await fetch(url, { redirect: 'follow' });
         const data = await res.json();
 

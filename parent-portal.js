@@ -1,9 +1,9 @@
 /* ===================================================
    parent-portal.js — بوابة متابعة ولي الأمر
    =================================================== */
-const STUDENTS_DB_URL = "https://script.google.com/macros/s/AKfycbx35GjixD83S6R69c2mnA9KvgG93I0PX-yrIDdokwLRzaTTkd9fRR3fwuyHRWLUJDK5/exec";
-const ATTENDANCE_URL  = "https://script.google.com/macros/s/AKfycbwqGlBz-aIG9uqyHOB5Y30Io7GnIkRzKWbejh-nHMl2nhVXEUNkNPAG9S4IvXRObd-N/exec";
-const DEFAULT_TEACHERS_PORTAL_URL = "https://script.google.com/macros/s/AKfycbxK1cxFZPPVveYQLUqNSoELW-utx3gIYJYXaB2DLz2yvvpglpEyWUiDcCu25Ulxiv6GIw/exec";
+const STUDENTS_DB_URL = "/api/data?target=students";
+const ATTENDANCE_URL  = "/api/data?target=attendance";
+const DEFAULT_TEACHERS_PORTAL_URL = "/api/data?target=teachers";
 const PORTAL_URL_STORAGE_KEY = "center_teachers_portal_url";
 
 function getTeachersPortalUrl() {
@@ -132,7 +132,7 @@ async function loadParentPortalData(force = false) {
             }
         }).catch(() => {});
 
-    const p2 = fetch(`${ATTENDANCE_URL}?action=getAttendance&t=${Date.now()}`)
+    const p2 = fetch(`${ATTENDANCE_URL}&action=getAttendance&t=${Date.now()}`)
         .then(r => r.json())
         .then(d => {
             const recs = Array.isArray(d) ? d : (d && Array.isArray(d.records) ? d.records : []);
@@ -140,7 +140,7 @@ async function loadParentPortalData(force = false) {
         }).catch(() => {});
 
     const p3 = portalUrl
-        ? fetch(`${portalUrl}?action=getStudentReports&t=${Date.now()}`)
+        ? fetch(`${portalUrl}&action=getStudentReports&t=${Date.now()}`)
             .then(r => r.json())
             .then(d => {
                 if (d && Array.isArray(d.reports)) {

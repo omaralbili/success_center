@@ -4,7 +4,7 @@
    =================================================== */
 
 // رابط تطبيق الويب الخاص بقاعدة بيانات المصروفات (Google Apps Script)
-const EXPENSES_SCRIPT_URL = "https://script.google.com/macros/s/AKfycby8rseGsfAQYgSe-6L8xIYOjU4sjwVoxteagXsae_P0LGYhAGk_M9CPmy1_GnZmGUtX/exec";
+const EXPENSES_SCRIPT_URL = "/api/data?target=expenses";
 
 // مفتاح التخزين المؤقت المحلي
 const STORAGE_KEY = "center_expenses_cache";
@@ -178,7 +178,7 @@ async function fetchExpensesFromSheet(showFeedback = false) {
     if (showFeedback) showLoading(true, "جاري تحديث سجل المصروفات من قاعدة البيانات...");
     
     try {
-        const res = await expensesFetch(`${EXPENSES_SCRIPT_URL}?action=getExpenses`, {
+        const res = await expensesFetch(`${EXPENSES_SCRIPT_URL}&action=getExpenses`, {
             redirect: "follow"
         });
         

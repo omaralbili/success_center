@@ -6,10 +6,10 @@
  */
 
 // روابط السكربتات المعتمدة في النظام
-const MAIN_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbxazZen_peC1JAwtTJ-eScQmuCWpsPYvqeubzj0ZL1NdBVOxV4hJjixFYQ_LkU_rSvs/exec";
-const EXPENSES_SCRIPT_URL = "https://script.google.com/macros/s/AKfycby8rseGsfAQYgSe-6L8xIYOjU4sjwVoxteagXsae_P0LGYhAGk_M9CPmy1_GnZmGUtX/exec";
-const STUDENTS_DB_URL = "https://script.google.com/macros/s/AKfycbx35GjixD83S6R69c2mnA9KvgG93I0PX-yrIDdokwLRzaTTkd9fRR3fwuyHRWLUJDK5/exec";
-const PENDING_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbxb0IS8xfC3oSGv4ObldRMnFjgFIYeW4Lh8iFCJtO9UZQskk0VqhdBrUq3ZWg9LiFOzlA/exec";
+const MAIN_SCRIPT_URL = "/api/data?target=main";
+const EXPENSES_SCRIPT_URL = "/api/data?target=expenses";
+const STUDENTS_DB_URL = "/api/data?target=students";
+const PENDING_SCRIPT_URL = "/api/data?target=pending";
 
 // مفاتيح التخزين المحلي
 const STORAGE_DEFAULT_PCT = "center_default_share_pct";
@@ -370,12 +370,12 @@ async function refreshDashboardData(forceRefresh = false) {
     }
 
     try {
-        const fetchTxsPromise = fetch(`${MAIN_SCRIPT_URL}?action=getTransactions&t=${Date.now()}`)
+        const fetchTxsPromise = fetch(`${MAIN_SCRIPT_URL}&action=getTransactions&t=${Date.now()}`)
             .then(r => r.json())
             .then(d => (d && Array.isArray(d.transactions)) ? d.transactions : (Array.isArray(d) ? d : null))
             .catch(err => { console.warn("Txs fetch failed:", err); return null; });
 
-        const fetchExpensesPromise = fetch(`${EXPENSES_SCRIPT_URL}?action=getExpenses&t=${Date.now()}`)
+        const fetchExpensesPromise = fetch(`${EXPENSES_SCRIPT_URL}&action=getExpenses&t=${Date.now()}`)
             .then(r => r.json())
             .then(d => (d && Array.isArray(d.records)) ? d.records : (Array.isArray(d) ? d : null))
             .catch(err => { console.warn("Expenses fetch failed:", err); return null; });
@@ -385,17 +385,17 @@ async function refreshDashboardData(forceRefresh = false) {
             .then(d => Array.isArray(d) ? d : null)
             .catch(err => { console.warn("Students fetch failed:", err); return null; });
 
-        const fetchPendingPromise = fetch(`${PENDING_SCRIPT_URL}?action=getPendingTransactions&t=${Date.now()}`)
+        const fetchPendingPromise = fetch(`${PENDING_SCRIPT_URL}&action=getPendingTransactions&t=${Date.now()}`)
             .then(r => r.json())
             .then(d => (d && Array.isArray(d.pendingList)) ? d.pendingList : null)
             .catch(err => { console.warn("Pending fetch failed:", err); return null; });
 
-        const fetchTeachersPromise = fetch(`${MAIN_SCRIPT_URL}?t=${Date.now()}`)
+        const fetchTeachersPromise = fetch(`${MAIN_SCRIPT_URL}&t=${Date.now()}`)
             .then(r => r.json())
             .then(d => Array.isArray(d) ? d : null)
             .catch(err => { console.warn("Teachers fetch failed:", err); return null; });
 
-        const fetchSettingsPromise = fetch(`${MAIN_SCRIPT_URL}?action=getSettings&t=${Date.now()}`)
+        const fetchSettingsPromise = fetch(`${MAIN_SCRIPT_URL}&action=getSettings&t=${Date.now()}`)
             .then(r => r.json())
             .catch(() => null);
 

@@ -1,6 +1,6 @@
-const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbxazZen_peC1JAwtTJ-eScQmuCWpsPYvqeubzj0ZL1NdBVOxV4hJjixFYQ_LkU_rSvs/exec";
-const PENDING_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbxb0IS8xfC3oSGv4ObldRMnFjgFIYeW4Lh8iFCJtO9UZQskk0VqhdBrUq3ZWg9LiFOzlA/exec";
-const STUDENTS_DB_URL = "https://script.google.com/macros/s/AKfycbx35GjixD83S6R69c2mnA9KvgG93I0PX-yrIDdokwLRzaTTkd9fRR3fwuyHRWLUJDK5/exec";
+const SCRIPT_URL = "/api/data?target=main";
+const PENDING_SCRIPT_URL = "/api/data?target=pending";
+const STUDENTS_DB_URL = "/api/data?target=students";
 const gradesData = {
     "ابتدائي":        ["تأسيس", "الثالث", "الرابع", "الخامس", "السادس"],
     "ابتدائي لغات":   ["تأسيس", "الثالث", "الرابع", "الخامس", "السادس"],
@@ -742,7 +742,7 @@ async function loadTeachers(forceRefresh = false) {
     if (needSpinner) showLoading(true);
 
     try {
-        const res = await fetch(`${SCRIPT_URL}?t=${Date.now()}`);
+        const res = await fetch(`${SCRIPT_URL}&t=${Date.now()}`);
         const teachers = await res.json();
         if (Array.isArray(teachers) && teachers.length > 0) {
             allTeachersList = teachers;
@@ -1504,7 +1504,7 @@ function preloadTransactionsCache(forceRefresh = false) {
         return Promise.resolve(_txCache.data);
     }
     if (_txCache.promise) return _txCache.promise;
-    _txCache.promise = fetch(`${SCRIPT_URL}?action=getTransactions&t=${now}`)
+    _txCache.promise = fetch(`${SCRIPT_URL}&action=getTransactions&t=${now}`)
         .then(r => r.json())
         .then(d => {
             const list = (d && Array.isArray(d.transactions)) ? d.transactions : (Array.isArray(d) ? d : null);
@@ -1526,7 +1526,7 @@ function preloadPendingCache(forceRefresh = false) {
         return Promise.resolve(_pendingCache.data);
     }
     if (_pendingCache.promise) return _pendingCache.promise;
-    _pendingCache.promise = fetch(`${PENDING_SCRIPT_URL}?action=getPendingTransactions&t=${now}`)
+    _pendingCache.promise = fetch(`${PENDING_SCRIPT_URL}&action=getPendingTransactions&t=${now}`)
         .then(r => r.json())
         .then(d => {
             const list = (d && Array.isArray(d.pendingList)) ? d.pendingList : null;
@@ -2459,7 +2459,7 @@ document.addEventListener("DOMContentLoaded", function() {
    إدارة حسابات المعلمين ومنصة أولياء الأمور (Master Admin)
    =================================================== */
 const TEACHERS_PORTAL_URL_KEY = "center_teachers_portal_url";
-const DEFAULT_TEACHERS_PORTAL_URL = "https://script.google.com/macros/s/AKfycbxK1cxFZPPVveYQLUqNSoELW-utx3gIYJYXaB2DLz2yvvpglpEyWUiDcCu25Ulxiv6GIw/exec";
+const DEFAULT_TEACHERS_PORTAL_URL = "/api/data?target=teachers";
 
 function getSavedTeachersPortalUrl() {
     return (localStorage.getItem(TEACHERS_PORTAL_URL_KEY) || DEFAULT_TEACHERS_PORTAL_URL || "").trim();
@@ -2597,7 +2597,7 @@ async function loadTeacherPortalAccounts() {
     } catch (_) {}
 
     try {
-        const res = await fetch(`${portalUrl}?action=getTeacherAccounts&t=${Date.now()}`);
+        const res = await fetch(`${portalUrl}&action=getTeacherAccounts&t=${Date.now()}`);
         const data = await res.json();
         const list = (data && Array.isArray(data.accounts)) ? data.accounts : [];
         _portalAccountsList = list;

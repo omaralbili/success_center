@@ -4,9 +4,9 @@
    =================================================== */
 
 // روابط قواعد البيانات
-const STUDENTS_DB_URL = "https://script.google.com/macros/s/AKfycbx35GjixD83S6R69c2mnA9KvgG93I0PX-yrIDdokwLRzaTTkd9fRR3fwuyHRWLUJDK5/exec";
-const TRANSACTIONS_URL = "https://script.google.com/macros/s/AKfycbxazZen_peC1JAwtTJ-eScQmuCWpsPYvqeubzj0ZL1NdBVOxV4hJjixFYQ_LkU_rSvs/exec";
-const ATTENDANCE_URL = "https://script.google.com/macros/s/AKfycbwqGlBz-aIG9uqyHOB5Y30Io7GnIkRzKWbejh-nHMl2nhVXEUNkNPAG9S4IvXRObd-N/exec";
+const STUDENTS_DB_URL = "/api/data?target=students";
+const TRANSACTIONS_URL = "/api/data?target=main";
+const ATTENDANCE_URL = "/api/data?target=attendance";
 
 let allStudents = [];
 let allTransactions = [];
@@ -297,12 +297,12 @@ async function loadAllData(forceRefresh = false) {
             .catch(() => []);
 
         // جلب المعاملات من الشيت
-        const p2 = fetch(`${TRANSACTIONS_URL}?action=getTransactions`, { redirect: 'follow' })
+        const p2 = fetch(`${TRANSACTIONS_URL}&action=getTransactions`, { redirect: 'follow' })
             .then(r => r.json())
             .catch(() => []);
 
         // جلب سجلات الحضور والغياب
-        const p3 = fetch(`${ATTENDANCE_URL}?action=getAttendance`, { redirect: 'follow' })
+        const p3 = fetch(`${ATTENDANCE_URL}&action=getAttendance`, { redirect: 'follow' })
             .then(r => r.json())
             .catch(() => []);
 

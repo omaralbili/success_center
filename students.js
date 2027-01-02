@@ -4,10 +4,10 @@
    =================================================== */
 
 // رابط سكريبت جلب قائمة المعلمين القدامى
-const TEACHERS_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbxazZen_peC1JAwtTJ-eScQmuCWpsPYvqeubzj0ZL1NdBVOxV4hJjixFYQ_LkU_rSvs/exec";
+const TEACHERS_SCRIPT_URL = "/api/data?target=main";
 
 // رابط سكريبت شيت تسجيل وتعديل وحذف الطلاب الجدد
-const STUDENTS_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbx35GjixD83S6R69c2mnA9KvgG93I0PX-yrIDdokwLRzaTTkd9fRR3fwuyHRWLUJDK5/exec";
+const STUDENTS_SCRIPT_URL = "/api/data?target=students";
 
 // بيانات المراحل والصفوف الدراسية
 const gradesData = {
@@ -266,7 +266,7 @@ async function loadTeachers() {
 
     if (!hasCached) showLoading(true, "جاري تحميل قائمة المعلمين من الخادم...");
     try {
-        const res = await fetch(`${TEACHERS_SCRIPT_URL}?t=${Date.now()}`);
+        const res = await fetch(`${TEACHERS_SCRIPT_URL}&t=${Date.now()}`);
         const teachers = await res.json();
         if (Array.isArray(teachers) && teachers.length > 0) {
             allTeachers = teachers;
