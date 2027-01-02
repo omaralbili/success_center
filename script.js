@@ -1820,9 +1820,13 @@ async function addTransaction() {
                         })
                     }, 1, 45000)
                 );
-                const resJson = await res.json().catch(() => null);
+                const resText = await res.text().catch(() => "");
+                let resJson = null;
+                try { resJson = JSON.parse(resText); } catch (_) {}
                 if (!resJson) {
-                    showToast("⚠️ لم يصل رد واضح من الخادم، يرجى تحديث الصفحة للتأكد من حالة التسجيل.", "warning");
+                    const statusInfo = `HTTP ${res.status}`;
+                    const snippet = resText ? resText.replace(/<[^>]*>/g, " ").trim().slice(0, 90) : "";
+                    showToast(`⚠️ لم يصل رد واضح من الخادم (${statusInfo})${snippet ? ": " + snippet : ""}`, "warning");
                     return;
                 }
                 if (resJson.status === "duplicate") {
