@@ -1469,12 +1469,33 @@ ${summaryLines.slice(0, 60).join("\n")}
 let aiBulkImagePayload = null;
 let aiBulkParsedRows = [];
 
+function onAiBulkCategoryChange(presetGrade = "") {
+    const cat = document.getElementById("aiBulkCategory")?.value || "";
+    const sel = document.getElementById("aiBulkGrade");
+    if (!sel) return;
+    sel.innerHTML = '<option value="">-- اختر الصف --</option>';
+    (TP_GRADES_DATA[cat] || []).forEach(g => sel.add(new Option(g, g)));
+    if (presetGrade) {
+        if (!Array.from(sel.options).some(o => o.value === presetGrade)) {
+            sel.add(new Option(presetGrade, presetGrade));
+        }
+        sel.value = presetGrade;
+    }
+}
+
 function openAiBulkGradesModal() {
     const modal = document.getElementById("aiBulkGradesModal");
     if (!modal) return;
     const examInput = document.getElementById("aiBulkExamTitle");
     const mainExam = document.getElementById("tpRepExamTitle")?.value?.trim();
     if (examInput && !examInput.value && mainExam) examInput.value = mainExam;
+    const catEl = document.getElementById("aiBulkCategory");
+    const mainCat = document.getElementById("tpRepCategory")?.value || "";
+    const mainGrade = document.getElementById("tpRepGrade")?.value || "";
+    if (catEl && !catEl.value && mainCat) {
+        catEl.value = mainCat;
+        onAiBulkCategoryChange(mainGrade);
+    }
     modal.style.display = "flex";
 }
 
@@ -1621,8 +1642,8 @@ async function saveAllAiBulkReports() {
     }
 
     const examTitle = (document.getElementById("aiBulkExamTitle")?.value || document.getElementById("tpRepExamTitle")?.value || "تقييم").trim();
-    const category = (document.getElementById("tpRepCategory")?.value || "").trim();
-    const grade = (document.getElementById("tpRepGrade")?.value || "").trim();
+    const category = (document.getElementById("aiBulkCategory")?.value || document.getElementById("tpRepCategory")?.value || "").trim();
+    const grade = (document.getElementById("aiBulkGrade")?.value || document.getElementById("tpRepGrade")?.value || "").trim();
     const groupName = (document.getElementById("tpRepGroup")?.value || "").trim();
     const month = document.getElementById("tpRepMonth")?.value || "";
     const btn = document.getElementById("aiBulkSaveAllBtn");

@@ -1445,6 +1445,27 @@
             </div>
         </div>
 
+        <div class="tp-form-grid-2" style="margin-bottom:12px;">
+            <div class="tp-field">
+                <label>المرحلة الدراسية:</label>
+                <select id="aiBulkCategory" onchange="onAiBulkCategoryChange()">
+                    <option value="">-- اختر المرحلة --</option>
+                    <option value="ابتدائي">ابتدائي</option>
+                    <option value="ابتدائي لغات">ابتدائي لغات</option>
+                    <option value="اعدادي">إعدادي</option>
+                    <option value="اعدادي لغات">إعدادي لغات</option>
+                    <option value="ثانوي">ثانوي</option>
+                    <option value="ثانوي لغات">ثانوي لغات</option>
+                </select>
+            </div>
+            <div class="tp-field">
+                <label>الصف الدراسي:</label>
+                <select id="aiBulkGrade">
+                    <option value="">-- اختر الصف --</option>
+                </select>
+            </div>
+        </div>
+
         <div class="tp-field" style="margin-bottom:10px;">
             <label>الصق أسماء الطلاب والدرجات (أو ارفع صورة الكشف):</label>
             <textarea id="aiBulkInputText" rows="4" placeholder="مثال:&#10;أحمد محمد 48/50&#10;سارة علي 35 من 50&#10;يوسف خالد 20 من 50"></textarea>
