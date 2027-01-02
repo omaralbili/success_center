@@ -783,7 +783,32 @@ function sendReportViaWhatsApp(reportId = "") {
     window.open(waUrl, "_blank", "noopener");
 }
 
-function renderReportsTable(list) {
+function filterTpReportsTable() {
+    const baseList = Array.isArray(window._tpLastReportsList) ? window._tpLastReportsList : [];
+    const queryRaw = (document.getElementById("tpReportsSearchInput")?.value || "").trim();
+    if (!queryRaw) {
+        renderReportsTable(baseList, true);
+        return;
+    }
+    const q = normalizeAr(queryRaw);
+    const filtered = baseList.filter(r => normalizeAr(r.studentName || "").includes(q));
+    renderReportsTable(filtered, true);
+}
+
+function renderReportsTable(list, isFiltered = false) {
+    if (!isFiltered) {
+        window._tpLastReportsList = list;
+        const dl = document.getElementById("tpReportsStudentSuggestions");
+        if (dl) {
+            const uniqueNames = [...new Set(list.map(r => (r.studentName || "").trim()).filter(Boolean))];
+            dl.innerHTML = uniqueNames.map(n => `<option value="${escapeHtml(n)}"></option>`).join("");
+        }
+        const activeQuery = (document.getElementById("tpReportsSearchInput")?.value || "").trim();
+        if (activeQuery) {
+            const q = normalizeAr(activeQuery);
+            list = list.filter(r => normalizeAr(r.studentName || "").includes(q));
+        }
+    }
     const tbody = document.getElementById("tpReportsTableBody");
     const badge = document.getElementById("tpReportsCountBadge");
     if (!tbody) return;

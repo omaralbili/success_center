@@ -1236,6 +1236,8 @@
             <div class="tp-panel-title">
                 <span><i class="fa-solid fa-table-list" style="color: var(--tp-amber);"></i> سجل التقارير والدرجات المحفوظة</span>
                 <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+                    <input type="search" id="tpReportsSearchInput" list="tpReportsStudentSuggestions" oninput="filterTpReportsTable()" placeholder="بحث سريع باسم الطالب..." style="padding:6px 11px;border-radius:8px;border:1px solid var(--tp-border);background:var(--tp-surface);color:var(--tp-ink);font-family:inherit;font-size:12.5px;min-width:190px;">
+                    <datalist id="tpReportsStudentSuggestions"></datalist>
                     <span id="tpReportsCountBadge" style="font-size: 12.5px; color: var(--tp-muted);">0 تقرير</span>
                     <button type="button" onclick="printTeacherReportsSorted()" class="tp-btn tp-btn-ghost" style="padding:5px 11px;font-size:12px;">
                         <i class="fa-solid fa-print"></i> طباعة الطلاب
