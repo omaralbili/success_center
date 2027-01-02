@@ -783,26 +783,50 @@ function sendReportViaWhatsApp(reportId = "") {
     window.open(waUrl, "_blank", "noopener");
 }
 
-function filterTpReportsTable() {
+function pickTpReportSuggestion(name) {
+    const inp = document.getElementById("tpReportsSearchInput");
+    const box = document.getElementById("tpReportsSuggestBox");
+    if (inp) inp.value = name;
+    if (box) box.style.display = "none";
+    filterTpReportsTable(true);
+}
+
+function filterTpReportsTable(hideSuggestions = false) {
     const baseList = Array.isArray(window._tpLastReportsList) ? window._tpLastReportsList : [];
     const queryRaw = (document.getElementById("tpReportsSearchInput")?.value || "").trim();
+    const box = document.getElementById("tpReportsSuggestBox");
+
     if (!queryRaw) {
+        if (box) box.style.display = "none";
         renderReportsTable(baseList, true);
         return;
     }
+
     const q = normalizeAr(queryRaw);
     const filtered = baseList.filter(r => normalizeAr(r.studentName || "").includes(q));
+
+    if (box) {
+        if (hideSuggestions) {
+            box.style.display = "none";
+        } else {
+            const matches = [...new Set(filtered.map(r => (r.studentName || "").trim()).filter(Boolean))].slice(0, 6);
+            if (matches.length === 0 || (matches.length === 1 && normalizeAr(matches[0]) === q)) {
+                box.style.display = "none";
+            } else {
+                box.innerHTML = matches.map(n => `
+                    <div onmousedown="pickTpReportSuggestion('${escapeHtml(n)}')" style="padding:8px 12px;font-size:12.5px;font-weight:600;cursor:pointer;border-bottom:1px solid var(--tp-border);color:var(--tp-ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;" onmouseover="this.style.background='var(--tp-soft)'" onmouseout="this.style.background='transparent'">${escapeHtml(n)}</div>
+                `).join("");
+                box.style.display = "block";
+            }
+        }
+    }
+
     renderReportsTable(filtered, true);
 }
 
 function renderReportsTable(list, isFiltered = false) {
     if (!isFiltered) {
         window._tpLastReportsList = list;
-        const dl = document.getElementById("tpReportsStudentSuggestions");
-        if (dl) {
-            const uniqueNames = [...new Set(list.map(r => (r.studentName || "").trim()).filter(Boolean))];
-            dl.innerHTML = uniqueNames.map(n => `<option value="${escapeHtml(n)}"></option>`).join("");
-        }
         const activeQuery = (document.getElementById("tpReportsSearchInput")?.value || "").trim();
         if (activeQuery) {
             const q = normalizeAr(activeQuery);
