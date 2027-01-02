@@ -597,6 +597,157 @@ async function deleteTeacherReport(reportId) {
     }
 }
 
+async function deleteAllTeacherReports() {
+    if (!teacherReports || teacherReports.length === 0) {
+        showTpToast("لا توجد تقارير لحذفها.", "warning");
+        return;
+    }
+    const portalUrl = getTeachersPortalUrl();
+    if (!portalUrl) {
+        showTpToast("رابط قاعدة بيانات التقارير غير مضبوط.", "danger");
+        return;
+    }
+
+    const total = teacherReports.length;
+    if (!confirm(`⚠️ تحذير: سيتم حذف جميع التقارير والدرجات (${total} تقرير) نهائياً من قاعدة البيانات!\n\nهل أنت متأكد؟`)) return;
+    if (!confirm("تأكيد أخير: لا يمكن التراجع عن هذا الإجراء. هل تريد المتابعة؟")) return;
+
+    const btn = document.getElementById("tpDeleteAllReportsBtn");
+    const ids = teacherReports.map(r => r.reportId).filter(Boolean);
+    if (btn) {
+        btn.disabled = true;
+        btn.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i> جاري الحذف (0/${ids.length})...`;
+    }
+
+    let deletedCount = 0;
+    let failedCount = 0;
+    const deletedIds = new Set();
+
+    for (let i = 0; i < ids.length; i++) {
+        const rid = ids[i];
+        try {
+            const res = await fetch(portalUrl, {
+                method: "POST",
+                body: JSON.stringify({ action: "deleteStudentReport", reportId: rid })
+            });
+            const data = await res.json();
+            if (data && data.status === "success") {
+                deletedCount++;
+                deletedIds.add(rid);
+            } else {
+                failedCount++;
+            }
+        } catch (_) {
+            failedCount++;
+        }
+        if (btn) {
+            btn.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i> جاري الحذف (${i + 1}/${ids.length})...`;
+        }
+    }
+
+    teacherReports = teacherReports.filter(r => !deletedIds.has(r.reportId));
+    renderTeacherWorkspace();
+
+    if (btn) {
+        btn.disabled = false;
+        btn.innerHTML = '<i class="fa-solid fa-trash"></i> حذف الكل';
+    }
+
+    if (deletedCount > 0) {
+        showTpToast(`تم حذف ${deletedCount} تقرير نهائياً${failedCount ? ` (فشل ${failedCount})` : ""}.`, failedCount ? "warning" : "success");
+        refreshTeacherData();
+    } else {
+        showTpToast("تعذر حذف التقارير من قاعدة البيانات.", "danger");
+    }
+}
+
+function printTeacherReportsSorted() {
+    if (!teacherReports || teacherReports.length === 0) {
+        showTpToast("لا توجد تقارير للطباعة.", "warning");
+        return;
+    }
+
+    const catOrder = ["ابتدائي", "ابتدائي لغات", "اعدادي", "اعدادي لغات", "ثانوي", "ثانوي لغات"];
+    const getCatIdx = (c) => {
+        const i = catOrder.indexOf((c || "").trim());
+        return i === -1 ? 99 : i;
+    };
+    const getGradeIdx = (c, g) => {
+        const list = TP_GRADES_DATA[(c || "").trim()] || [];
+        const i = list.indexOf((g || "").trim());
+        return i === -1 ? 99 : i;
+    };
+
+    const sorted = [...teacherReports].sort((a, b) => {
+        const ca = getCatIdx(a.category), cb = getCatIdx(b.category);
+        if (ca !== cb) return ca - cb;
+        const ga = getGradeIdx(a.category, a.grade), gb = getGradeIdx(b.category, b.grade);
+        if (ga !== gb) return ga - gb;
+        return String(a.studentName || "").localeCompare(String(b.studentName || ""), "ar");
+    });
+
+    const teacherName = currentTeacherAccount?.teacherName || "";
+    const todayStr = new Date().toLocaleDateString("ar-EG");
+    const rowsHtml = sorted.map((r, idx) => `
+        <tr>
+            <td>${idx + 1}</td>
+            <td>${escapeHtml(r.studentName || "")}</td>
+            <td>${escapeHtml(r.category || "-")}</td>
+            <td>${escapeHtml(r.grade || "-")}</td>
+            <td>${escapeHtml(r.month || "-")}</td>
+            <td>${escapeHtml(r.examTitle || "-")}</td>
+            <td>${escapeHtml(String(r.score ?? "-"))} / ${escapeHtml(String(r.maxScore ?? "-"))}</td>
+            <td>${escapeHtml(r.level || "-")}</td>
+            <td>${escapeHtml(r.notes || "")}</td>
+        </tr>
+    `).join("");
+
+    const win = window.open("", "_blank");
+    if (!win) {
+        showTpToast("يرجى السماح بالنوافذ المنبثقة لفتح صفحة الطباعة.", "warning");
+        return;
+    }
+
+    win.document.write(`<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<title>تقرير الطلاب - ${escapeHtml(teacherName)}</title>
+<style>
+  body { font-family: Tahoma, Arial, sans-serif; margin: 20px; color: #0f172a; direction: rtl; }
+  h2 { margin: 0 0 6px; text-align: center; }
+  .meta { text-align: center; color: #475569; font-size: 13px; margin-bottom: 16px; }
+  table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+  th, td { border: 1px solid #cbd5e1; padding: 7px 8px; text-align: center; }
+  th { background: #f1f5f9; font-weight: bold; }
+  @media print { body { margin: 8px; } }
+</style>
+</head>
+<body>
+  <h2>كشف تقارير ودرجات الطلاب</h2>
+  <div class="meta">المعلم: ${escapeHtml(teacherName)} • التاريخ: ${todayStr} • الإجمالي: ${sorted.length} تقرير (مرتب حسب المرحلة والصف)</div>
+  <table>
+    <thead>
+      <tr>
+        <th>#</th>
+        <th>اسم الطالب</th>
+        <th>المرحلة</th>
+        <th>الصف</th>
+        <th>الشهر</th>
+        <th>الامتحان</th>
+        <th>الدرجة</th>
+        <th>المستوى</th>
+        <th>الملاحظات</th>
+      </tr>
+    </thead>
+    <tbody>${rowsHtml}</tbody>
+  </table>
+  <script>window.onload = function(){ window.print(); };</script>
+</body>
+</html>`);
+    win.document.close();
+}
+
 function sendReportViaWhatsApp(reportId = "") {
     let r = null;
     if (reportId) {
